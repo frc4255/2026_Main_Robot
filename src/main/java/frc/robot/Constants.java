@@ -151,4 +151,43 @@ public final class Constants {
             new TrapezoidProfile.Constraints(
                 kMaxAngularSpeedRadiansPerSecond, kMaxAngularSpeedRadiansPerSecondSquared);
     }
+
+     public static final class Intake {
+        public static final int INTAKE_MOTOR_ID_0 = 10;
+        public static final int INTAKE_MOTOR_ID_1 = 11;
+        public static final double INTAKE_kP = 0.1; //TODO TUNE
+        public static final double INTAKE_kI = 0.01; //TODO TUNE
+        public static final double INTAKE_kD = 0.0; //TODO TUNE
+        public static final double INTAKE_SPEED = 1; //TODO TUNE
+        public static final double INTAKE_kS = 0.1; //TODO TUNE
+        public static final double INTAKE_kV = 0.01; //TODO TUNE
+        public static final double INTAKE_kA = 0.0; //TODO TUNE
+        public static final double INTAKE_kG = 9.81;
+        public static final double INTAKE_MAX_VELOCITY = 100; //TODO TUNE
+        public static final double INTAKE_MAX_ACCELERATION = 20; //TODO TUNE
+        public static final double POSITION_TOLERANCE = 10; //TODO TUNE
+
+
+    }
+
+    public static final class Spindexer {
+        public static final int SPINDEXER_MOTOR_ID_0 = 21;
+        public static final int SPINDEXER_MOTOR_ID_1 = 22;
+        public static final double ROLLER_SPEED = 0.5; //TODO TUNE
+        public static final double SPINDEXER_VELOCITY = 0*600.0/2040.0; //TODO TUNE
+        public static final double SPINDEXER_MAX_VELOCITY = 15; //TODO TUNE
+        public static final double SPINDEXER_MAX_ACCELERATION = 2; //TODO TUNE
+        public static final double SPINDEXER_VELOCITY_TOLERANCE = 10; //TODO TUNE
+        public static final double SPINDEXER_kP = 0.01; //TODO TUNE
+        public static final double SPINDEXER_kI = 0.0; //TODO TUNE
+        public static final double SPINDEXER_kD = 0.0; //TODO TUNE
+        public static final double ROLLER_CURRENT_LIMIT = 20; //TODO TUNE
+        public static final double SPINDEXER_CURRENT_LIMIT = 20; //TODO TUNE
+        public static final double ROTATE_CURRENT_THRESHOLD = 0.1; //TODO TUNE
+        public static final double SPIN_CURRENT_THRESHOLD = 0.1; //TODO TUNE
+        public static final double ROLLER_STATOR = 25; //TODO TUNE
+        public static final double SPINDEXER_STATOR = 25; //TODO TUNE
+
+    }
+
 }
