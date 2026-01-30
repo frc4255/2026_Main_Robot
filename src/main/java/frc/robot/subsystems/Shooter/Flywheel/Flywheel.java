@@ -1,4 +1,4 @@
-package frc.robot.subsystems.Shooter;
+package frc.robot.subsystems.Shooter.Flywheel;
 
 import java.util.function.Supplier;
 
@@ -21,8 +21,13 @@ import frc.robot.Constants;
 import frc.robot.FieldLayout;
 import frc.robot.StateManager;
 import frc.robot.StateManager.RobotStateMachine;
+import frc.robot.subsystems.Shooter.ShooterConstants;
+
+import org.littletonrobotics.junction.Logger;
 
 public class Flywheel extends SubsystemBase{
+
+    private final FlywheelIOInputsAutoLogged inputs = new FlywheelIOInputsAutoLogged();
 
     PIDController m_PIDController =
         new PIDController(ShooterConstants.FlyWheel.FLYWHEEL_P, 0, 0);
@@ -82,6 +87,15 @@ public class Flywheel extends SubsystemBase{
     public boolean isReady() {
         return m_PIDController.atSetpoint();
     }
+
+    private void updateInputs() {
+        inputs.velocityMetersPerSecond = m_FlyWheelMotor.getVelocity().getValueAsDouble();
+        inputs.accelerationMetersPerSecondSq = m_FlyWheelMotor.getAcceleration().getValueAsDouble();
+        inputs.appliedVolts = m_FlyWheelMotor.getMotorVoltage().getValueAsDouble();
+        inputs.currentAmps = m_FlyWheelMotor.getStatorCurrent().getValueAsDouble();
+        Logger.processInputs("Flywheel", inputs);
+    }
+
     private void setFlywheelSpeed(double speedRequest) {
         m_FlyWheelMotor.setControl(m_Request.withOutput(
             m_PIDController.calculate(getFlywheelRPM(), speedRequest) +
@@ -91,6 +105,7 @@ public class Flywheel extends SubsystemBase{
 
     @Override
     public void periodic() {
+        updateInputs();
 
         if (!activated) {
             m_FlyWheelMotor.setControl(m_Request.withOutput(0));

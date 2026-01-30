@@ -1,6 +1,8 @@
 package frc.robot.subsystems.Shooter;
 
 public class ShooterConstants {
+
+    public static final String CANBUS = "rio";
     
     public class FlyWheel {
         public static final double FLYWHEEL_P = 0.0; //TODO tune this 
