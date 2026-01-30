@@ -14,6 +14,8 @@ import org.photonvision.PhotonPoseEstimator.PoseStrategy;
 import org.photonvision.targeting.PhotonPipelineResult;
 import org.photonvision.targeting.PhotonTrackedTarget;
 
+import com.fasterxml.jackson.databind.annotation.JsonAppend.Attr;
+
 import edu.wpi.first.apriltag.AprilTagFieldLayout;
 
 import edu.wpi.first.math.geometry.Pose2d;
@@ -31,6 +33,8 @@ import frc.robot.Constants;
 import frc.robot.FieldLayout;
 import frc.robot.subsystems.Vision.VisionSubsystem.PoseAndTimestampAndDev;
 
+import edu.wpi.first.apriltag.AprilTagFields;
+
 public class Camera {
     private PhotonCamera cam;
     private PhotonPoseEstimator poseEstimator;
@@ -39,17 +43,19 @@ public class Camera {
     private Optional<Double> poseStdDevs;
     private Supplier<Pose2d> robotPoseSupplier;
 
+
     public DoubleArrayLogEntry cameraPoseEntry;
+
+
+    public static Boolean isWeldedField = true;
+
 
     public Camera(PhotonCamera cam, Transform3d robotToCam) {
         this.cam = cam;
 
         poseEstimator = new PhotonPoseEstimator(
-            new AprilTagFieldLayout(
-                FieldLayout.AprilTags.APRIL_TAG_POSE,
-                FieldLayout.FIELD_LENGTH,
-                FieldLayout.FIELD_WIDTH
-            ),
+            AprilTagFieldLayout.loadField(
+                isWeldedField ? AprilTagFields.k2026RebuiltWelded : AprilTagFields.k2026RebuiltAndymark),
             PoseStrategy.MULTI_TAG_PNP_ON_COPROCESSOR,
             robotToCam
         );
@@ -77,9 +83,14 @@ public class Camera {
         } else {
         }
     }
-    
-    
-      
+     
+    public void setFieldAsAndymark() {
+        isWeldedField = false;
+    }
+    public void setFieldAsWelded() {
+        isWeldedField = true;
+    }
+
 
     public void updateEstimate() {
         /* Clear last estimate */

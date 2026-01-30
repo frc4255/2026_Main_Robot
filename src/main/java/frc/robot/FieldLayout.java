@@ -16,7 +16,7 @@ import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.util.Units;
 import edu.wpi.first.units.Unit;
 
-public class FieldLayout {
+public class FieldLayout<T>{
 
     public static final double FIELD_WIDTH = Units.inchesToMeters(317.69);
     public static final double FIELD_LENGTH = Units.inchesToMeters(651.22);
