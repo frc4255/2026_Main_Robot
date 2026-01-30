@@ -2,8 +2,10 @@ package frc.robot.subsystems.Shooter;
 
 import java.util.function.Supplier;
 
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
+import com.ctre.phoenix6.signals.NeutralModeValue;
 
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.PIDController;
@@ -11,9 +13,14 @@ import edu.wpi.first.math.controller.SimpleMotorFeedforward;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
+import edu.wpi.first.wpilibj.motorcontrol.Talon;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import frc.lib.util.Calculator;
+import frc.lib.util.FlippingUtil;
 import frc.robot.Constants;
+import frc.robot.FieldLayout;
 import frc.robot.StateManager;
+import frc.robot.StateManager.RobotStateMachine;
 
 public class Flywheel extends SubsystemBase{
 
@@ -25,10 +32,14 @@ public class Flywheel extends SubsystemBase{
 
     private final TalonFX m_FlyWheelMotor = new TalonFX(ShooterConstants.FlyWheel.FLYWHEEL_MOTOR_ID);
 
+    private final TalonFXConfiguration m_FlywheelConfiguration = new TalonFXConfiguration();
+    
     private VoltageOut m_Request = new VoltageOut(0.0);
 
     private boolean activated = false;
     private boolean shooting = false;
+
+    private double flyWheelSpeedRequest = 0;
 
     private Supplier<RobotStateMachine> stateMachineSupplier;
     private Supplier<Pose2d> poseSupplier;
@@ -36,6 +47,8 @@ public class Flywheel extends SubsystemBase{
     public Flywheel(Supplier<RobotStateMachine> stateMachineSupplier, Supplier<Pose2d> poseSupplier) {
         this.stateMachineSupplier = stateMachineSupplier;
         this.poseSupplier = poseSupplier;
+
+        m_FlyWheelMotor.setNeutralMode(NeutralModeValue.Coast);
 
         m_PIDController.setTolerance(200); //TODO Tune this
     }
@@ -62,6 +75,10 @@ public class Flywheel extends SubsystemBase{
         activated = false;
     }
 
+    public void speedRequest(double speedRequest) {
+        flyWheelSpeedRequest = speedRequest;
+    }
+
     public boolean isReady() {
         return m_PIDController.atSetpoint();
     }
@@ -76,39 +93,49 @@ public class Flywheel extends SubsystemBase{
     public void periodic() {
 
         if (!activated) {
-            m_FlyWheelMotor.stopMotor();
+            m_FlyWheelMotor.setControl(m_Request.withOutput(0));
             return;
         }
 
         switch (stateMachineSupplier.get()) {
             case NORMAL:
 
-                if (Utils.getDistance(poseSupplier) <= 5) {
-                    setFlywheelSpeeds(4000, 4000);
+                if (Calculator.getdistanceFromFieldElement(poseSupplier, FieldLayout.Hub.HUB_CENTER) >= 5) {
+
+                    setFlywheelSpeed( 4000);
                     break;
                 }
                 
                 if (!shooting) {
-                    m_LeftFlywheelMotor.stopMotor();
-                    m_RightFlywheelMotor.stopMotor();
+                    m_FlyWheelMotor.setControl(m_Request.withOutput(0));
                     break;
                 }
 
-                setFlywheelSpeeds(6500, 6500);
+                setFlywheelSpeed(500);
                 break;
             case SHUTTLE:
                 if (!shooting) {
-                    m_LeftFlywheelMotor.stopMotor();
-                    m_RightFlywheelMotor.stopMotor();
+                    m_FlyWheelMotor.setControl(m_Request.withOutput(0));
                     break;
                 }
 
-                setFlywheelSpeeds(6500, 6500);
+                setFlywheelSpeed(6500);
                 break;
-            case A10BRRRRR:
-                setFlywheelSpeeds(3000, 3000);
+
+
+
+            case SHOOTING:
+                if (Calculator.getdistanceFromFieldElement(poseSupplier, FieldLayout.Hub.HUB_CENTER) <= 5
+                    && (poseSupplier.get().getX() <= FieldLayout.ALLIANCE_LINE 
+                        && poseSupplier.get().getX() >= FlippingUtil.flipX(
+                                FieldLayout.ALLIANCE_LINE))) { //TODO Tune value for 5
+
+                    setFlywheelSpeed(flyWheelSpeedRequest);
+                    break;
+                                }
+
                 break;
-            case AMP: //The shooter should never ramp up when AMPing
+            case DEFENSE: //The shooter shouldn't be powered when Defending 
                 break;
         }
     }

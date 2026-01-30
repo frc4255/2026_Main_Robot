@@ -23,6 +23,8 @@ public class FieldLayout<T>{
 
     public static final double STARTING_LINE = Units.inchesToMeters(156.61);
 
+    public static double ALLIANCE_LINE = FieldLayout.Hub.HUB_CENTER.getX() - FieldLayout.Hub.HUB_BODY_WIDTH / 2;
+
     public static final class Hub{
        public static final Pose2d HUB_CENTER = 
         new Pose2d(Units.inchesToMeters(182.11),Units.inchesToMeters(158.84),

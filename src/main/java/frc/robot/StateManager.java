@@ -3,8 +3,8 @@ package frc.robot;
 public class StateManager {
     public enum RobotStateMachine {
         NORMAL,
+        SHOOTING,
         SHUTTLE,
-        FULLFIELD,
         DEFENSE
     }
 

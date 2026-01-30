@@ -28,4 +28,12 @@ public class FlippingUtil {
     return new Pose2d(
         flipFieldPosition(pose.getTranslation()), flipFieldRotation(pose.getRotation()));
   }
+
+  public static double flipX(double pose) {
+    return FieldLayout.FIELD_LENGTH - pose;
+  }
+
+  public static double flipY(double pose) {
+    return FieldLayout.FIELD_WIDTH - pose;
+  }
 }
