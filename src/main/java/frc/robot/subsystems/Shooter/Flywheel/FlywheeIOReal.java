@@ -1,17 +1,13 @@
 package frc.robot.subsystems.Shooter.Flywheel;
 
 import com.ctre.phoenix6.controls.DutyCycleOut;
-import com.ctre.phoenix6.controls.Follower;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 
-import frc.robot.Constants;
 import frc.robot.subsystems.Shooter.ShooterConstants;
 
 public class FlywheeIOReal implements FlywheelIO {
-    private static final double ROTATIONS_TO_VELOCITY = 0; //TODO determine using gear ratio and conversions //Tangential velocity measured in m/s 
-
     private final TalonFX m_FlywheelMotor = new TalonFX(ShooterConstants.FlyWheel.FLYWHEEL_MOTOR_ID, ShooterConstants.CANBUS);
   
     private final VoltageOut voltageRequest = new VoltageOut(0.0);
@@ -25,8 +21,9 @@ public class FlywheeIOReal implements FlywheelIO {
 
     @Override
     public void updateInputs(FlywheelIOInputs inputs) {
-        inputs.velocityMetersPerSecond = m_FlywheelMotor.getVelocity().getValueAsDouble() * ROTATIONS_TO_VELOCITY;
-        inputs.accelerationMetersPerSecondSq = m_FlywheelMotor.getAcceleration().getValueAsDouble() * ROTATIONS_TO_VELOCITY;
+        inputs.velocityRadPerSec = m_FlywheelMotor.getVelocity().getValueAsDouble() * 2.0 * Math.PI;
+        inputs.accelerationRadPerSecSq =
+            m_FlywheelMotor.getAcceleration().getValueAsDouble() * 2.0 * Math.PI;
         inputs.appliedVolts = m_FlywheelMotor.getMotorVoltage().getValueAsDouble();
         inputs.currentAmps = m_FlywheelMotor.getStatorCurrent().getValueAsDouble();
     }
@@ -48,7 +45,7 @@ public class FlywheeIOReal implements FlywheelIO {
     }
 
     @Override
-    public void resetVelocity(double velocity) {
-        m_FlywheelMotor.setPosition(velocity);
+    public void resetPositionRotations(double positionRotations) {
+        m_FlywheelMotor.setPosition(positionRotations);
     }
 }

@@ -6,17 +6,16 @@ import org.littletonrobotics.junction.inputs.LoggableInputs;
 public class FlywheelIOInputsAutoLogged extends FlywheelIO.FlywheelIOInputs implements LoggableInputs {
     @Override
     public void toLog(LogTable table) {
-        table.put("velocityMetersPerSecond", velocityMetersPerSecond);
-        table.put("accelerationMetersPerSecondSq", accelerationMetersPerSecondSq);
+        table.put("velocityRadPerSec", velocityRadPerSec);
+        table.put("accelerationRadPerSecSq", accelerationRadPerSecSq);
         table.put("appliedVolts", appliedVolts);
         table.put("currentAmps", currentAmps);
     }
 
     @Override
     public void fromLog(LogTable table) {
-        velocityMetersPerSecond = table.get("velocityMetersPerSecond", velocityMetersPerSecond);
-        accelerationMetersPerSecondSq =
-            table.get("accelerationMetersPerSecondSq", accelerationMetersPerSecondSq);
+        velocityRadPerSec = table.get("velocityRadPerSec", velocityRadPerSec);
+        accelerationRadPerSecSq = table.get("accelerationRadPerSecSq", accelerationRadPerSecSq);
         appliedVolts = table.get("appliedVolts", appliedVolts);
         currentAmps = table.get("currentAmps", currentAmps);
     }

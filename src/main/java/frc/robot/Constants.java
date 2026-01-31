@@ -11,9 +11,12 @@ import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.math.util.Units;
 import frc.lib.util.COTSTalonFXSwerveConstants;
 import frc.lib.util.SwerveModuleConstants;
+import com.ctre.phoenix6.CANBus;
 
 public final class Constants {
     public static final double stickDeadband = 0.1;
+
+    public static final CANBus CANBUS = CANBus.roboRIO();
 
     public final class PoseFilter {
         public static final double POSE_HEIGHT_TOLERANCE = 0.05;
@@ -23,6 +26,9 @@ public final class Constants {
 
 
     public static final class Swerve {
+
+        public static final CANBus SwerveCANBus = new CANBus("Swerve");
+
         public static final int pigeonID = 1;
 
         public static final COTSTalonFXSwerveConstants chosenModule =  //TODO: This must be tuned to specific robot

@@ -4,11 +4,12 @@ import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.wpilibj.Timer;
 
 public class FlywheeIOSim implements FlywheelIO {
-    private static final double MAX_VELOCITY = 2.0; // m/s
-    private static final double MAX_ACCELERATION = 6.0; // m/s^2
+    private static final double MAX_VELOCITY_RPM = 7000.0; // TODO tune this
+    private static final double MAX_ACCELERATION_RPM_PER_SEC = 20000.0; // TODO tune this
     private static final double DAMPING_COEFFICIENT = 1.5; //TODO tune this 
 
-    private double velocityMetersPerSecond = 0.0;
+    private double velocityRpm = 0.0;
+    private double positionRotations = 0.0;
     private double appliedVolts = 0.0;
     private double lastTimestamp = Timer.getFPGATimestamp();
 
@@ -21,20 +22,20 @@ public class FlywheeIOSim implements FlywheelIO {
         }
         lastTimestamp = now;
 
-        double acceleration = (appliedVolts / 12.0) * MAX_ACCELERATION
-            - velocityMetersPerSecond * DAMPING_COEFFICIENT;
+        double acceleration = (appliedVolts / 12.0) * MAX_ACCELERATION_RPM_PER_SEC
+            - velocityRpm * DAMPING_COEFFICIENT;
 
-        velocityMetersPerSecond += acceleration * dt;
-        velocityMetersPerSecond = MathUtil.clamp(
-            velocityMetersPerSecond,
-            -MAX_VELOCITY,
-            MAX_VELOCITY
+        velocityRpm += acceleration * dt;
+        velocityRpm = MathUtil.clamp(
+            velocityRpm,
+            -MAX_VELOCITY_RPM,
+            MAX_VELOCITY_RPM
         );
 
-        velocityMetersPerSecond += velocityMetersPerSecond;
+        positionRotations += (velocityRpm / 60.0) * dt;
 
-        inputs.velocityMetersPerSecond = velocityMetersPerSecond;
-        inputs.accelerationMetersPerSecondSq = acceleration;
+        inputs.velocityRpm = velocityRpm;
+        inputs.accelerationRpmPerSec = acceleration;
         inputs.appliedVolts = appliedVolts;
         inputs.currentAmps = Math.abs(appliedVolts) / 12.0 * 50.0;
     }
@@ -55,7 +56,7 @@ public class FlywheeIOSim implements FlywheelIO {
     }
 
     @Override
-    public void resetVelocity(double velocity) {
-        this.velocityMetersPerSecond = velocity;
+    public void resetPositionRotations(double positionRotations) {
+        this.positionRotations = positionRotations;
     }
 }

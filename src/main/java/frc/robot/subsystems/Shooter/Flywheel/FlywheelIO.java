@@ -5,8 +5,8 @@ import org.littletonrobotics.junction.AutoLog;
 public interface FlywheelIO {
     @AutoLog
     public static class FlywheelIOInputs {
-        public double velocityMetersPerSecond;
-        public double accelerationMetersPerSecondSq;
+        public double velocityRadPerSec;
+        public double accelerationRadPerSecSq;
         public double appliedVolts;
         public double currentAmps;
     }
@@ -19,5 +19,5 @@ public interface FlywheelIO {
 
     default void stop() {}
 
-    default void resetVelocity(double positionMeters) {}
+    default void resetPositionRotations(double positionRotations) {}
 }
