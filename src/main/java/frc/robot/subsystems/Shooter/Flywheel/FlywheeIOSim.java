@@ -4,11 +4,16 @@ import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.wpilibj.Timer;
 
 public class FlywheeIOSim implements FlywheelIO {
-    private static final double MAX_VELOCITY_RPM = 7000.0; // TODO tune this
-    private static final double MAX_ACCELERATION_RPM_PER_SEC = 20000.0; // TODO tune this
+    private static final double MAX_VELOCITY_RAD_PER_SEC = rpmToRadPerSec(7000.0); // TODO tune this
+    private static final double MAX_ACCELERATION_RAD_PER_SEC_SQ = rpmToRadPerSec(20000.0); // TODO tune this
     private static final double DAMPING_COEFFICIENT = 1.5; //TODO tune this 
+    private static final double TWO_PI = 2.0 * Math.PI;
 
-    private double velocityRpm = 0.0;
+    private static double rpmToRadPerSec(double rpm) {
+        return rpm * TWO_PI / 60.0;
+    }
+
+    private double velocityRadPerSec = 0.0;
     private double positionRotations = 0.0;
     private double appliedVolts = 0.0;
     private double lastTimestamp = Timer.getFPGATimestamp();
@@ -22,20 +27,20 @@ public class FlywheeIOSim implements FlywheelIO {
         }
         lastTimestamp = now;
 
-        double acceleration = (appliedVolts / 12.0) * MAX_ACCELERATION_RPM_PER_SEC
-            - velocityRpm * DAMPING_COEFFICIENT;
+        double acceleration = (appliedVolts / 12.0) * MAX_ACCELERATION_RAD_PER_SEC_SQ
+            - velocityRadPerSec * DAMPING_COEFFICIENT;
 
-        velocityRpm += acceleration * dt;
-        velocityRpm = MathUtil.clamp(
-            velocityRpm,
-            -MAX_VELOCITY_RPM,
-            MAX_VELOCITY_RPM
+        velocityRadPerSec += acceleration * dt;
+        velocityRadPerSec = MathUtil.clamp(
+            velocityRadPerSec,
+            -MAX_VELOCITY_RAD_PER_SEC,
+            MAX_VELOCITY_RAD_PER_SEC
         );
 
-        positionRotations += (velocityRpm / 60.0) * dt;
+        positionRotations += (velocityRadPerSec / TWO_PI) * dt;
 
-        inputs.velocityRpm = velocityRpm;
-        inputs.accelerationRpmPerSec = acceleration;
+        inputs.velocityRadPerSec = velocityRadPerSec;
+        inputs.accelerationRadPerSecSq = acceleration;
         inputs.appliedVolts = appliedVolts;
         inputs.currentAmps = Math.abs(appliedVolts) / 12.0 * 50.0;
     }

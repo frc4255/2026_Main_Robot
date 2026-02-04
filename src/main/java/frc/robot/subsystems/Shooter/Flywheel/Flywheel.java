@@ -20,22 +20,32 @@ import org.littletonrobotics.junction.Logger;
 
 public class Flywheel extends SubsystemBase{
 
+    private static final double TWO_PI = 2.0 * Math.PI;
+
+    private static double rpmToRadPerSec(double rpm) {
+        return rpm * TWO_PI / 60.0;
+    }
+
+    private static double perRpmToPerRadPerSec(double gainPerRpm) {
+        return gainPerRpm * 60.0 / TWO_PI;
+    }
+
     private final FlywheelIO io;
 
     private final FlywheelIOInputsAutoLogged inputs = new FlywheelIOInputsAutoLogged();
 
     PIDController m_PIDController =
-        new PIDController(ShooterConstants.FlyWheel.FLYWHEEL_kP, 0, 0);
+        new PIDController(perRpmToPerRadPerSec(ShooterConstants.FlyWheel.FLYWHEEL_kP), 0, 0);
 
     SimpleMotorFeedforward m_FeedforwardController =
         new SimpleMotorFeedforward(ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kS, 
-                                    ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kV, 
-                                    ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kA);
+                                    perRpmToPerRadPerSec(ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kV), 
+                                    perRpmToPerRadPerSec(ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kA));
 
     private boolean activated = false;
     private boolean shooting = false;
 
-    private double flyWheelSpeedRequest = 0;
+    private double flyWheelSpeedRequestRadPerSec = 0;
 
     private Supplier<RobotStateMachine> stateMachineSupplier;
     private Supplier<Pose2d> poseSupplier;
@@ -49,11 +59,11 @@ public class Flywheel extends SubsystemBase{
         this.stateMachineSupplier = stateMachineSupplier;
         this.poseSupplier = poseSupplier;
 
-        m_PIDController.setTolerance(200); //TODO Tune this
+        m_PIDController.setTolerance(rpmToRadPerSec(200)); //TODO Tune this
     }
 
-    public double getFlywheelRPM() {
-        return inputs.velocityRpm;
+    public double getFlywheelRadPerSec() {
+        return inputs.velocityRadPerSec;
     }
 
     public void start() {
@@ -75,7 +85,7 @@ public class Flywheel extends SubsystemBase{
     }
 
     public void speedRequest(double speedRequest) {
-        flyWheelSpeedRequest = speedRequest;
+        flyWheelSpeedRequestRadPerSec = rpmToRadPerSec(speedRequest);
     }
 
     public boolean isReady() {
@@ -89,7 +99,7 @@ public class Flywheel extends SubsystemBase{
 
     private void setFlywheelSpeed(double speedRequest) {
         double outputVolts =
-            m_PIDController.calculate(getFlywheelRPM(), speedRequest)
+            m_PIDController.calculate(getFlywheelRadPerSec(), speedRequest)
                 + m_FeedforwardController.calculate(speedRequest);
         io.setVoltage(MathUtil.clamp(outputVolts, -12.0, 12.0));
     }
@@ -106,11 +116,11 @@ public class Flywheel extends SubsystemBase{
         switch (stateMachineSupplier.get()) {
             case NORMAL:
                 if (!shooting) {
-                    setFlywheelSpeed(4000);
+                    setFlywheelSpeed(rpmToRadPerSec(4000));
                     break;
                 }
 
-                setFlywheelSpeed(flyWheelSpeedRequest);
+                setFlywheelSpeed(flyWheelSpeedRequestRadPerSec);
                 break;
             case SHUTTLE:
                 if (!shooting) {
@@ -118,7 +128,7 @@ public class Flywheel extends SubsystemBase{
                     break;
                 }
 
-                setFlywheelSpeed(6500);
+                setFlywheelSpeed(rpmToRadPerSec(6500));
                 break;
 
 
@@ -138,7 +148,7 @@ public class Flywheel extends SubsystemBase{
                 if (Calculator.getdistanceFromFieldElement(poseSupplier, FieldLayout.Hub.HUB_CENTER) <= 5
                     && correctSideOfHub) { //TODO Tune distance and alliance line logic
 
-                    setFlywheelSpeed(flyWheelSpeedRequest);
+                    setFlywheelSpeed(flyWheelSpeedRequestRadPerSec);
                                 }
                 else {
                     io.stop();
