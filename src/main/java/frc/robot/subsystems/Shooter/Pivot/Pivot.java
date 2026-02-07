@@ -1,4 +1,4 @@
-package frc.robot.subsystems.Pivot;
+package frc.robot.subsystems.Shooter.Pivot;
 
 import com.ctre.phoenix6.hardware.TalonFX;
 
@@ -36,5 +36,5 @@ public class Pivot {
         m_PIDController.setTolerance(200); //TODO Tune this
     }
 
-    
+
 }
