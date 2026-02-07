@@ -6,14 +6,19 @@ package frc.lib.math;
  * is assumed to experience a drag force proportional to its speed squared and
  * gravity acts downward.  All angles are specified in degrees for ease of use
  * but are converted internally to radians.
- *
+
  */
 public final class BallTrajectoryCalculator {
     /*
-     * These fields represent the initial measurement of the goal's position at
-     * the moment the vision system spots it.  x_i1 and y_i1 are measured in
-     * metres in the field’s coordinate frame while z_i describes the height of
-     * the ball’s centre above the ground at launch.
+     * These fields represent the relative position of the target in the
+     * shooter’s coordinate system.  They are computed internally from the
+     * absolute target position, the robot’s pose on the field and the
+     * mechanical offset between the robot origin and the muzzle of the
+     * shooter.  x_i1 and y_i1 correspond to the horizontal displacement from
+     * the shooter to the target while z_i is the height of the ball above
+     * ground at the moment of launch.  Callers should not set these
+     * directly; instead use the {@link #configure} method to provide
+     * absolute field coordinates and the shooter offset.
      */
     private double x_i1;
     private double y_i1;
@@ -70,6 +75,30 @@ public final class BallTrajectoryCalculator {
     private final double dragConstant;
     private final double weight;
 
+    /*
+     * The following fields store the absolute pose of the robot and target
+     * along with the shooter’s offset.  They are used to derive the
+     * relative launch position x_i1/y_i1/z_i and to convert the simulated
+     * horizontal travel back into absolute field coordinates.  All angles are
+     * specified in degrees for the convenience of callers.
+     */
+    private double robotX;
+    private double robotY;
+    private double robotZ;
+
+    private double targetX;
+    private double targetY;
+    private double targetZ;
+
+    private double offsetX;
+    private double offsetY;
+    private double offsetZ;
+
+    // Cached launch point in field coordinates computed from robot pose and offset
+    private double ballX;
+    private double ballY;
+    private double ballZ;
+
     /**
      * Constructs a new calculator.  The physical constants are fixed but
      * simulation parameters such as dt and tMax can be altered via their
@@ -110,6 +139,65 @@ public final class BallTrajectoryCalculator {
         this.theta_v = Math.toRadians(theta_v);
         this.theta_b = Math.toRadians(theta_b);
         this.t_h = t_h;
+    }
+
+    /**
+     * Configures the calculator using absolute field coordinates.  This
+     * convenience method accepts the robot’s pose, the mechanical offset
+     * between the robot origin and the muzzle of the shooter, and the
+     * location of the target.  It computes the ball’s launch point in field
+     * coordinates, derives the relative horizontal displacement to the target
+     * and delegates to {@link #setInitialConditions(double, double, double,
+     * double, double, double, double, double)}.  All angles are supplied
+     * in degrees.
+     *
+     * @param targetX  x coordinate of the target on the field (m)
+     * @param targetY  y coordinate of the target on the field (m)
+     * @param targetZ  z coordinate of the target on the field (m)
+     * @param robotX   x coordinate of the robot on the field (m)
+     * @param robotY   y coordinate of the robot on the field (m)
+     * @param robotZ   z coordinate of the robot on the field (m)
+     * @param offsetX  x offset of the shooter muzzle relative to the robot origin (m)
+     * @param offsetY  y offset of the shooter muzzle relative to the robot origin (m)
+     * @param offsetZ  z offset of the shooter muzzle relative to the robot origin (m)
+     * @param v_i      muzzle velocity of the ball relative to the robot (m/s)
+     * @param v_b      linear speed of the robot chassis (m/s)
+     * @param theta_v  launch pitch angle in degrees (0 = horizontal)
+     * @param theta_b  robot heading in degrees (0 = field x, positive CCW)
+     * @param t_h      delay between vision measurement and launch (s)
+     */
+    public void configure(double targetX, double targetY, double targetZ,
+                          double robotX, double robotY, double robotZ,
+                          double offsetX, double offsetY, double offsetZ,
+                          double v_i, double v_b,
+                          double theta_v, double theta_b,
+                          double t_h) {
+        this.targetX = targetX;
+        this.targetY = targetY;
+        this.targetZ = targetZ;
+        this.robotX = robotX;
+        this.robotY = robotY;
+        this.robotZ = robotZ;
+        this.offsetX = offsetX;
+        this.offsetY = offsetY;
+        this.offsetZ = offsetZ;
+        // compute the ball’s launch point in field coordinates by rotating the
+        // shooter offset around the robot’s heading and adding it to the
+        // robot’s position.  The rotation accounts for the robot’s yaw only
+        // (pitch and roll are assumed negligible for targeting purposes).
+        double headingRad = Math.toRadians(theta_b);
+        this.ballX = robotX + offsetX * Math.cos(headingRad) - offsetY * Math.sin(headingRad);
+        this.ballY = robotY + offsetX * Math.sin(headingRad) + offsetY * Math.cos(headingRad);
+        this.ballZ = robotZ + offsetZ;
+        // derive the relative displacement from the muzzle to the target.  For
+        // the horizontal components we subtract the ball’s position from the
+        // absolute target position.  The vertical component z_i is simply the
+        // height of the ball at launch.
+        double relX = targetX - this.ballX;
+        double relY = targetY - this.ballY;
+        double relZ = this.ballZ;
+        // delegate to the original setter to populate the rest of the fields.
+        setInitialConditions(relX, relY, relZ, v_i, v_b, theta_v, theta_b, t_h);
     }
 
     /**
@@ -292,15 +380,25 @@ public final class BallTrajectoryCalculator {
         // integrate the vertical motion
         double[] vertical = simulateVerticalTrajectory();
         double horizontal = vertical[0];
-        // rotate into field frame using turret and robot heading
-        double[] field = rotateToFieldFrame(horizontal);
-        // estimate flight time: number of integration steps multiplied by dt
-        // note: simulateVerticalTrajectory() terminates early when y <= 0,
-        // so we recompute the time based on the distance traveled and
-        // average speed.  For a simple estimate we divide horizontal distance
-        // by the horizontal component of the initial velocity.
+        // rotate the horizontal travel into the field frame using the turret
+        // yaw and the robot’s heading.  The returned offset is relative to
+        // the shooter’s muzzle at the moment of launch.  During the delay
+        // between detection and launch the robot travels t_h metres at v_b,
+        // therefore the muzzle translates accordingly.  We add this
+        // translation to the pre‑computed muzzle position (ballX/ballY) and
+        // then apply the rotated offset to obtain absolute landing
+        // coordinates.
+        double[] offset = rotateToFieldFrame(horizontal);
+        double ballXAtLaunch = ballX + v_b * Math.cos(theta_b) * t_h;
+        double ballYAtLaunch = ballY + v_b * Math.sin(theta_b) * t_h;
+        double finalX = ballXAtLaunch + offset[0];
+        double finalY = ballYAtLaunch + offset[1];
+        // estimate flight time: the horizontal distance divided by the
+        // horizontal component of the initial velocity.  A small epsilon is
+        // added to avoid division by zero when v * cos(theta_v) is extremely
+        // small.
         double initialVx = v * Math.cos(theta_v);
         double flightTime = horizontal / (initialVx + 1e-9);
-        return new double[]{field[0], field[1], flightTime};
+        return new double[]{finalX, finalY, flightTime};
     }
 }
