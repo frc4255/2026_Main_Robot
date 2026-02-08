@@ -6,7 +6,6 @@ package frc.lib.math;
  * is assumed to experience a drag force proportional to its speed squared and
  * gravity acts downward.  All angles are specified in degrees for ease of use
  * but are converted internally to radians.
-
  */
 public final class BallTrajectoryCalculator {
     /*
@@ -99,6 +98,15 @@ public final class BallTrajectoryCalculator {
     private double ballY;
     private double ballZ;
 
+    // Optional stopping height for the simulation.  If useTargetHeight is
+    // true then the vertical integration terminates when the ball’s height
+    // reaches this value (measured from the ground).  This allows the
+    // calculator to predict the horizontal distance when the ball crosses a
+    // specified goal height.  When false the integration runs until the
+    // ball hits the ground (height ≤ 0).
+    private boolean useTargetHeight;
+    private double targetHeight;
+
     /**
      * Constructs a new calculator.  The physical constants are fixed but
      * simulation parameters such as dt and tMax can be altered via their
@@ -139,6 +147,9 @@ public final class BallTrajectoryCalculator {
         this.theta_v = Math.toRadians(theta_v);
         this.theta_b = Math.toRadians(theta_b);
         this.t_h = t_h;
+        // default to ground impact when target height is not provided
+        this.useTargetHeight = false;
+        this.targetHeight = 0.0;
     }
 
     /**
@@ -153,7 +164,12 @@ public final class BallTrajectoryCalculator {
      *
      * @param targetX  x coordinate of the target on the field (m)
      * @param targetY  y coordinate of the target on the field (m)
-     * @param targetZ  z coordinate of the target on the field (m)
+     * @param targetZ  z coordinate of the target on the field (m).  If this
+     *                 value is positive the vertical integration will stop when
+     *                 the ball’s height falls to {@code targetZ}, allowing the
+     *                 caller to compute the distance to a raised goal.  Non‑positive
+     *                 values disable this feature and the simulation will run
+     *                 until the ball hits the ground.
      * @param robotX   x coordinate of the robot on the field (m)
      * @param robotY   y coordinate of the robot on the field (m)
      * @param robotZ   z coordinate of the robot on the field (m)
@@ -181,6 +197,16 @@ public final class BallTrajectoryCalculator {
         this.offsetX = offsetX;
         this.offsetY = offsetY;
         this.offsetZ = offsetZ;
+        // Determine whether to stop the simulation at a particular height.
+        // A positive targetZ indicates the desired hit height above the ground.
+        // Non‑positive values (≤ 0) disable the height stopping condition.
+        if (targetZ > 0.0) {
+            this.useTargetHeight = true;
+            this.targetHeight = targetZ;
+        } else {
+            this.useTargetHeight = false;
+            this.targetHeight = 0.0;
+        }
         // compute the ball’s launch point in field coordinates by rotating the
         // shooter offset around the robot’s heading and adding it to the
         // robot’s position.  The rotation accounts for the robot’s yaw only
@@ -249,23 +275,46 @@ public final class BallTrajectoryCalculator {
         // formulation comes from the law of sines in the velocity triangle.
         double numer = yi * v_b * Math.cos(theta_b) - xi * v_b * Math.sin(theta_b);
         double denom = v_i * Math.cos(theta_v) * Math.hypot(xi, yi);
-        double arcsinTerm = Math.asin(numer / denom);
-        double arctanTerm = Math.atan2(-yi, xi);
-        theta_h = arcsinTerm - arctanTerm;
+        // avoid division by zero or invalid asin arguments.  If denom is zero
+        // (e.g. the ball is shot straight up or the target lies directly
+        // above/below), the first term vanishes and the turret should simply
+        // aim directly at the target’s horizontal bearing.
+        if (Math.abs(denom) < 1e-9) {
+            // theta_h is just the direction to the target in the x/y plane
+            // relative to the robot: atan2(y, x)
+            theta_h = Math.atan2(yi, xi);
+        } else {
+            double ratio = numer / denom;
+            // clamp to [-1,1] to avoid NaNs from asin due to rounding
+            ratio = Math.max(-1.0, Math.min(1.0, ratio));
+            double arcsinTerm = Math.asin(ratio);
+            double arctanTerm = Math.atan2(-yi, xi);
+            theta_h = arcsinTerm - arctanTerm;
+        }
     }
 
     /**
      * Computes the ball’s speed relative to the field at launch by combining
-     * the robot’s velocity vector with the ball’s muzzle velocity vector.  The
-     * expression under the square root follows directly from the law of
-     * cosines applied to the two velocity vectors.  The original snippet
-     * contained an extra square root call; that has been corrected here.
+     * the robot’s velocity vector with the ball’s muzzle velocity vector by
+     * resolving both into field-frame components and summing them.
      */
     public void computeFieldRelativeSpeed() {
-        double term = Math.pow(v_b, 2)
-                + Math.pow(v_i, 2)
-                + 2.0 * v_i * v_b * Math.cos(theta_v) * Math.cos(theta_h - theta_b);
-        v = Math.sqrt(term);
+        // Resolve the muzzle and chassis velocities into field-frame components
+        // and sum them to obtain the launch velocity vector.
+        double muzzleHorizontal = v_i * Math.cos(theta_v);
+        double muzzleYaw = theta_b + theta_h;
+        double muzzleVx = muzzleHorizontal * Math.cos(muzzleYaw);
+        double muzzleVy = muzzleHorizontal * Math.sin(muzzleYaw);
+        double muzzleVz = v_i * Math.sin(theta_v);
+
+        double robotVx = v_b * Math.cos(theta_b);
+        double robotVy = v_b * Math.sin(theta_b);
+        // robot has no vertical velocity component in this model
+
+        double totalVx = muzzleVx + robotVx;
+        double totalVy = muzzleVy + robotVy;
+        double totalVz = muzzleVz;
+        v = Math.sqrt(totalVx * totalVx + totalVy * totalVy + totalVz * totalVz);
     }
 
     /**
@@ -302,18 +351,34 @@ public final class BallTrajectoryCalculator {
      * caller is responsible for projecting these results into the field
      * coordinate frame using the turret angle and the robot’s heading.</p>
      *
-     * @return a two element array where index 0 is the horizontal distance
-     * travelled and index 1 is the final height
+     * If a positive {@code targetZ} was provided to {@link #configure}, the
+     * integration will terminate early when the ball’s height drops to that
+     * value.  Otherwise the integration continues until the ball hits the
+     * ground (height ≤ 0).  The returned array contains three values: the
+     * horizontal distance travelled in the shooter’s plane, the height at
+     * the stopping point (either {@code targetZ} or 0), and the elapsed time.
+     *
+     * @return an array {horizontalDistance, heightAtStop, time} where the
+     *         second element is the height at which the simulation stopped
      */
     public double[] simulateVerticalTrajectory() {
-        // initial velocity components in the shooter’s plane
-        double vx = v * Math.cos(theta_v);
-        double vy = v * Math.sin(theta_v);
+        // initial horizontal velocity in the shooter’s plane combines the
+        // robot’s speed along the turret direction and the muzzle’s horizontal
+        // component.  The turret yaw theta_h is measured relative to the robot
+        // heading, so the robot’s projection onto the turret axis is v_b*cos(theta_h).
+        double vx = v_b * Math.cos(theta_h) + v_i * Math.cos(theta_v);
+        // initial vertical velocity comes solely from the muzzle velocity
+        double vy = v_i * Math.sin(theta_v);
         // initial position: start at the measured launch height
         double x = 0.0;
         double y = z_i;
+        double time = 0.0;
 
         int steps = (int) Math.ceil(tMax / dt);
+        // variables to store the previous step's position for interpolation
+        double prevX = x;
+        double prevY = y;
+        double prevTime = time;
         for (int i = 0; i < steps; i++) {
             // magnitude of the velocity vector
             double v1 = Math.hypot(vx, vy);
@@ -329,19 +394,52 @@ public final class BallTrajectoryCalculator {
             double newVy = vy - ay * dt;
 
             // update positions using trapezoidal integration
-            x += dt * (newVx + vx) * 0.5;
-            y += dt * (newVy + vy) * 0.5;
+            double nextX = x + dt * (newVx + vx) * 0.5;
+            double nextY = y + dt * (newVy + vy) * 0.5;
 
+            // increment time
+            double nextTime = time + dt;
+
+            // check whether we should stop at a specific height
+            if (useTargetHeight) {
+                // If the height has dropped below or equal to the target height,
+                // linearly interpolate between the previous and current states
+                // to estimate the exact crossing point.
+                if (nextY <= targetHeight) {
+                    if (prevY > targetHeight) {
+                        double fraction = (prevY - targetHeight) / (prevY - nextY);
+                        // linear interpolation for x and time
+                        x = prevX + fraction * (nextX - prevX);
+                        y = targetHeight;
+                        time = prevTime + fraction * (nextTime - prevTime);
+                    } else {
+                        // already below the target height; just clamp
+                        x = nextX;
+                        y = targetHeight;
+                        time = nextTime;
+                    }
+                    return new double[]{x, y, time};
+                }
+            }
+
+            // update state
+            prevX = x;
+            prevY = y;
+            prevTime = time;
+            x = nextX;
+            y = nextY;
             vx = newVx;
             vy = newVy;
+            time = nextTime;
 
-            // stop if ball hits ground
+            // stop if ball reaches or drops below the ground
             if (y <= 0.0) {
                 y = 0.0;
-                break;
+                return new double[]{x, y, time};
             }
         }
-        return new double[]{x, y};
+        // return horizontal distance, final height and flight time
+        return new double[]{x, y, time};
     }
 
     /**
@@ -368,10 +466,14 @@ public final class BallTrajectoryCalculator {
      * position for robot motion, computing the turret angle and field‑relative
      * speed, integrating the vertical trajectory and then rotating the result
      * back into the field frame.  The returned array contains three values:
-     * the predicted x and y offsets from the shooter to the landing point and
-     * the flight time in seconds.
+     * the absolute landing coordinates (x, y) in the field frame and the
+     * actual flight time until the simulation stops.  If a positive goal
+     * height was specified in {@link #configure}, the simulation will stop
+     * when the ball reaches that height; otherwise it runs until the ball
+     * hits the ground.  The returned x and y are absolute positions rather than
+     * offsets from the shooter origin.
      *
-     * @return an array {xOffset, yOffset, flightTime}
+     * @return an array {finalX, finalY, flightTime}
      */
     public double[] predictLandingPoint() {
         computeLaunchCoordinates();
@@ -393,12 +495,53 @@ public final class BallTrajectoryCalculator {
         double ballYAtLaunch = ballY + v_b * Math.sin(theta_b) * t_h;
         double finalX = ballXAtLaunch + offset[0];
         double finalY = ballYAtLaunch + offset[1];
-        // estimate flight time: the horizontal distance divided by the
-        // horizontal component of the initial velocity.  A small epsilon is
-        // added to avoid division by zero when v * cos(theta_v) is extremely
-        // small.
-        double initialVx = v * Math.cos(theta_v);
-        double flightTime = horizontal / (initialVx + 1e-9);
+        // use the actual elapsed time from the vertical integration for the
+        // flight time.  horizontal is vertical[0], vertical[2] stores time.
+        double flightTime = vertical[2];
         return new double[]{finalX, finalY, flightTime};
+    }
+
+    /**
+     * Convenience entry point that takes absolute field/robot data, runs the
+     * full solution pipeline, and returns the key outputs in a single object.
+     */
+    public ShotSolution solveShot(double targetX, double targetY, double targetZ,
+                                  double robotX, double robotY, double robotZ,
+                                  double offsetX, double offsetY, double offsetZ,
+                                  double v_i, double v_b,
+                                  double theta_v, double theta_b,
+                                  double t_h) {
+        configure(targetX, targetY, targetZ,
+                robotX, robotY, robotZ,
+                offsetX, offsetY, offsetZ,
+                v_i, v_b, theta_v, theta_b, t_h);
+        double[] landing = predictLandingPoint();
+        return new ShotSolution(
+                landing[0],
+                landing[1],
+                landing[2],
+                getTurretAngleDegrees(),
+                getFieldRelativeSpeed()
+        );
+    }
+
+    /**
+     * Immutable value object describing a solved shot.
+     */
+    public static final class ShotSolution {
+        public final double landingX;
+        public final double landingY;
+        public final double flightTimeSeconds;
+        public final double turretAngleDegrees;
+        public final double fieldRelativeSpeed;
+
+        public ShotSolution(double landingX, double landingY, double flightTimeSeconds,
+                            double turretAngleDegrees, double fieldRelativeSpeed) {
+            this.landingX = landingX;
+            this.landingY = landingY;
+            this.flightTimeSeconds = flightTimeSeconds;
+            this.turretAngleDegrees = turretAngleDegrees;
+            this.fieldRelativeSpeed = fieldRelativeSpeed;
+        }
     }
 }

@@ -31,6 +31,15 @@ public class ShooterConstants {
 
     }
 
+    public class VariableHood {
+        public static final int VARIABLE_HOOD_MOTOR_ID = 0;
+
+        // PID/FF gains for hood angle (radians). TODO: tune these.
+        public static final double VARIABLE_HOOD_kP = 0.0;
+        public static final double VARIABLE_HOOD_FEEDFORWARD_kS = 0.0;
+        public static final double VARIABLE_HOOD_FEEDFORWARD_kV = 0.0;
+        public static final double VARIABLE_HOOD_FEEDFORWARD_kA = 0.0;
+    }
 
 
     
