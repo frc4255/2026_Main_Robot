@@ -3,21 +3,14 @@ package frc.robot.subsystems.Intake;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.wpilibj.RobotController;
 import edu.wpi.first.wpilibj.Timer;
+import frc.robot.sim.SimConstants;
 
 /**
  * Simple physics-ish sim: pivot modeled as a first-order system with damping;
  * roller modeled as a capped acceleration. Units are rotations and rotations/sec.
  */
 public class IntakeIOSim implements IntakeIO {
-    private static final double PIVOT_MAX_VEL_ROT_PER_SEC = 2.0; // tune
-    private static final double PIVOT_MAX_ACCEL_ROT_PER_SEC2 = 10.0; // tune
-    private static final double PIVOT_DAMPING = 0.5;
-
-    private static final double ROLLER_MAX_VEL_ROT_PER_SEC = 60.0;
-    private static final double ROLLER_MAX_ACCEL_ROT_PER_SEC2 = 500.0;
-    private static final double ROLLER_DAMPING = 1.0;
-
-    private double pivotPosRot = 0.0;
+    private double pivotPosRot = SimConstants.IntakeSim.START_PIVOT_ROT;
     private double pivotVelRotPerSec = 0.0;
     private double pivotAppliedVolts = 0.0;
 
@@ -31,22 +24,23 @@ public class IntakeIOSim implements IntakeIO {
         double now = Timer.getFPGATimestamp();
         double dt = now - lastTimestamp;
         if (dt <= 0.0 || dt > 0.1) {
-            dt = 0.02;
+            dt = SimConstants.LOOP_PERIOD_S;
         }
         lastTimestamp = now;
 
         // Pivot dynamics
-        double pivotAccel = (pivotAppliedVolts / RobotController.getBatteryVoltage()) * PIVOT_MAX_ACCEL_ROT_PER_SEC2
-                - pivotVelRotPerSec * PIVOT_DAMPING;
+        double pivotAccel = (pivotAppliedVolts / RobotController.getBatteryVoltage()) * SimConstants.IntakeSim.PIVOT_MAX_ACCEL_ROT_PER_SEC2
+                - pivotVelRotPerSec * SimConstants.IntakeSim.PIVOT_DAMPING;
         pivotVelRotPerSec += pivotAccel * dt;
-        pivotVelRotPerSec = MathUtil.clamp(pivotVelRotPerSec, -PIVOT_MAX_VEL_ROT_PER_SEC, PIVOT_MAX_VEL_ROT_PER_SEC);
+        pivotVelRotPerSec = MathUtil.clamp(pivotVelRotPerSec, -SimConstants.IntakeSim.PIVOT_MAX_VEL_ROT_PER_SEC, SimConstants.IntakeSim.PIVOT_MAX_VEL_ROT_PER_SEC);
         pivotPosRot += pivotVelRotPerSec * dt;
+        pivotPosRot = MathUtil.clamp(pivotPosRot, SimConstants.IntakeSim.MIN_PIVOT_ROT, SimConstants.IntakeSim.MAX_PIVOT_ROT);
 
         // Roller dynamics
-        double rollerAccel = (rollerAppliedVolts / RobotController.getBatteryVoltage()) * ROLLER_MAX_ACCEL_ROT_PER_SEC2
-                - rollerVelRotPerSec * ROLLER_DAMPING;
+        double rollerAccel = (rollerAppliedVolts / RobotController.getBatteryVoltage()) * SimConstants.IntakeSim.ROLLER_MAX_ACCEL_ROT_PER_SEC2
+                - rollerVelRotPerSec * SimConstants.IntakeSim.ROLLER_DAMPING;
         rollerVelRotPerSec += rollerAccel * dt;
-        rollerVelRotPerSec = MathUtil.clamp(rollerVelRotPerSec, -ROLLER_MAX_VEL_ROT_PER_SEC, ROLLER_MAX_VEL_ROT_PER_SEC);
+        rollerVelRotPerSec = MathUtil.clamp(rollerVelRotPerSec, -SimConstants.IntakeSim.ROLLER_MAX_VEL_ROT_PER_SEC, SimConstants.IntakeSim.ROLLER_MAX_VEL_ROT_PER_SEC);
 
         inputs.pivotPositionRot = pivotPosRot;
         inputs.pivotVelocityRotPerSec = pivotVelRotPerSec;
@@ -80,7 +74,7 @@ public class IntakeIOSim implements IntakeIO {
 
     @Override
     public void resetPivotPositionRotations(double rotations) {
-        pivotPosRot = rotations;
+        pivotPosRot = MathUtil.clamp(rotations, SimConstants.IntakeSim.MIN_PIVOT_ROT, SimConstants.IntakeSim.MAX_PIVOT_ROT);
         pivotVelRotPerSec = 0.0;
     }
 }

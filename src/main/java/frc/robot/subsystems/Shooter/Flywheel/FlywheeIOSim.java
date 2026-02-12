@@ -2,18 +2,12 @@ package frc.robot.subsystems.Shooter.Flywheel;
 
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.wpilibj.Timer;
+import frc.robot.sim.SimConstants;
 
 public class FlywheeIOSim implements FlywheelIO {
-    private static final double MAX_VELOCITY_RAD_PER_SEC = rpmToRadPerSec(7000.0); // TODO tune this
-    private static final double MAX_ACCELERATION_RAD_PER_SEC_SQ = rpmToRadPerSec(20000.0); // TODO tune this
-    private static final double DAMPING_COEFFICIENT = 1.5; //TODO tune this 
     private static final double TWO_PI = 2.0 * Math.PI;
 
-    private static double rpmToRadPerSec(double rpm) {
-        return rpm * TWO_PI / 60.0;
-    }
-
-    private double velocityRadPerSec = 0.0;
+    private double velocityRadPerSec = SimConstants.FlywheelSim.START_VELOCITY_RAD_PER_SEC;
     private double positionRotations = 0.0;
     private double appliedVolts = 0.0;
     private double lastTimestamp = Timer.getFPGATimestamp();
@@ -23,18 +17,18 @@ public class FlywheeIOSim implements FlywheelIO {
         double now = Timer.getFPGATimestamp();
         double dt = now - lastTimestamp;
         if (dt <= 0.0 || dt > 0.1) {
-            dt = 0.02;
+            dt = SimConstants.LOOP_PERIOD_S;
         }
         lastTimestamp = now;
 
-        double acceleration = (appliedVolts / 12.0) * MAX_ACCELERATION_RAD_PER_SEC_SQ
-            - velocityRadPerSec * DAMPING_COEFFICIENT;
+        double acceleration = (appliedVolts / 12.0) * SimConstants.FlywheelSim.MAX_ACCELERATION_RAD_PER_SEC_SQ
+            - velocityRadPerSec * SimConstants.FlywheelSim.DAMPING_COEFFICIENT;
 
         velocityRadPerSec += acceleration * dt;
         velocityRadPerSec = MathUtil.clamp(
             velocityRadPerSec,
-            -MAX_VELOCITY_RAD_PER_SEC,
-            MAX_VELOCITY_RAD_PER_SEC
+            -SimConstants.FlywheelSim.MAX_VELOCITY_RAD_PER_SEC,
+            SimConstants.FlywheelSim.MAX_VELOCITY_RAD_PER_SEC
         );
 
         positionRotations += (velocityRadPerSec / TWO_PI) * dt;

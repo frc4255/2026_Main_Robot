@@ -42,6 +42,7 @@ public class Camera {
     private Optional<PoseAndTimestampAndDev> estimate = null;
     private Optional<Double> poseStdDevs;
     private Supplier<Pose2d> robotPoseSupplier;
+    private final Transform3d robotToCam;
 
 
     public DoubleArrayLogEntry cameraPoseEntry;
@@ -52,6 +53,7 @@ public class Camera {
 
     public Camera(PhotonCamera cam, Transform3d robotToCam) {
         this.cam = cam;
+        this.robotToCam = robotToCam;
 
         poseEstimator = new PhotonPoseEstimator(
             AprilTagFieldLayout.loadField(
@@ -165,6 +167,14 @@ public class Camera {
 
     public Optional<PoseAndTimestampAndDev> getEstimate() {
         return estimate;
+    }
+
+    public PhotonCamera getPhotonCamera() {
+        return cam;
+    }
+
+    public Transform3d getRobotToCamera() {
+        return robotToCam;
     }
 
     /*

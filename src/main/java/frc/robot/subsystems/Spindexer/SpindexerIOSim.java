@@ -3,20 +3,13 @@ package frc.robot.subsystems.Spindexer;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.wpilibj.RobotController;
 import edu.wpi.first.wpilibj.Timer;
+import frc.robot.sim.SimConstants;
 
 /**
  * Simple sim: both roller and turret modeled with capped acceleration and damping.
  */
 public class SpindexerIOSim implements SpindexerIO {
-    private static final double SPINDEXER_MAX_VEL_ROT_PER_SEC = 20.0;
-    private static final double SPINDEXER_MAX_ACCEL_ROT_PER_SEC2 = 200.0;
-    private static final double SPINDEXER_DAMPING = 1.0;
-
-    private static final double ROLLER_MAX_VEL_ROT_PER_SEC = 80.0;
-    private static final double ROLLER_MAX_ACCEL_ROT_PER_SEC2 = 800.0;
-    private static final double ROLLER_DAMPING = 1.2;
-
-    private double spindexerVel = 0.0;
+    private double spindexerVel = SimConstants.SpindexerSim.START_VELOCITY_ROT_PER_SEC;
     private double spindexerAppliedVolts = 0.0;
 
     private double rollerVel = 0.0;
@@ -29,19 +22,19 @@ public class SpindexerIOSim implements SpindexerIO {
         double now = Timer.getFPGATimestamp();
         double dt = now - lastTimestamp;
         if (dt <= 0.0 || dt > 0.1) {
-            dt = 0.02;
+            dt = SimConstants.LOOP_PERIOD_S;
         }
         lastTimestamp = now;
 
-        double spindexerAccel = (spindexerAppliedVolts / RobotController.getBatteryVoltage()) * SPINDEXER_MAX_ACCEL_ROT_PER_SEC2
-                - spindexerVel * SPINDEXER_DAMPING;
+        double spindexerAccel = (spindexerAppliedVolts / RobotController.getBatteryVoltage()) * SimConstants.SpindexerSim.SPINDEXER_MAX_ACCEL_ROT_PER_SEC2
+                - spindexerVel * SimConstants.SpindexerSim.SPINDEXER_DAMPING;
         spindexerVel += spindexerAccel * dt;
-        spindexerVel = MathUtil.clamp(spindexerVel, -SPINDEXER_MAX_VEL_ROT_PER_SEC, SPINDEXER_MAX_VEL_ROT_PER_SEC);
+        spindexerVel = MathUtil.clamp(spindexerVel, -SimConstants.SpindexerSim.SPINDEXER_MAX_VEL_ROT_PER_SEC, SimConstants.SpindexerSim.SPINDEXER_MAX_VEL_ROT_PER_SEC);
 
-        double rollerAccel = (rollerAppliedVolts / RobotController.getBatteryVoltage()) * ROLLER_MAX_ACCEL_ROT_PER_SEC2
-                - rollerVel * ROLLER_DAMPING;
+        double rollerAccel = (rollerAppliedVolts / RobotController.getBatteryVoltage()) * SimConstants.SpindexerSim.ROLLER_MAX_ACCEL_ROT_PER_SEC2
+                - rollerVel * SimConstants.SpindexerSim.ROLLER_DAMPING;
         rollerVel += rollerAccel * dt;
-        rollerVel = MathUtil.clamp(rollerVel, -ROLLER_MAX_VEL_ROT_PER_SEC, ROLLER_MAX_VEL_ROT_PER_SEC);
+        rollerVel = MathUtil.clamp(rollerVel, -SimConstants.SpindexerSim.ROLLER_MAX_VEL_ROT_PER_SEC, SimConstants.SpindexerSim.ROLLER_MAX_VEL_ROT_PER_SEC);
 
         inputs.spindexerVelocityRotPerSec = spindexerVel;
         inputs.spindexerAppliedVolts = spindexerAppliedVolts;

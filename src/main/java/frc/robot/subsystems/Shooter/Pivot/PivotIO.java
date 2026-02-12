@@ -5,11 +5,13 @@ import org.littletonrobotics.junction.AutoLog;
 public interface PivotIO {
     @AutoLog
     public static class PivotIOInputs {
-        public double positionRadians;
-        public double velocityRpmPerSec;
-        public double accelerationRpmPerSec;
+        public double positionRad;
+        public double velocityRadPerSec;
+        public double accelerationRadPerSecSq;
         public double appliedVolts;
         public double currentAmps;
+        public double encoder0AbsoluteRot;
+        public double encoder1AbsoluteRot;
     }
 
     default void updateInputs(PivotIOInputs inputs) {}

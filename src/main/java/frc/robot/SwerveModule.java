@@ -89,4 +89,33 @@ public class SwerveModule {
             Rotation2d.fromRotations(mAngleMotor.getPosition().getValueAsDouble())
         );
     }
+
+    public double getDrivePositionMeters() {
+        return Conversions.rotationsToMeters(
+                mDriveMotor.getPosition().getValueAsDouble(), Constants.Swerve.wheelCircumference);
+    }
+
+    public double getAnglePositionRad() {
+        return Rotation2d.fromRotations(mAngleMotor.getPosition().getValueAsDouble()).getRadians();
+    }
+
+    public double getSteerVelocityRadPerSec() {
+        return Rotation2d.fromRotations(mAngleMotor.getVelocity().getValueAsDouble()).getRadians();
+    }
+
+    public double getDriveAppliedVolts() {
+        return mDriveMotor.getMotorVoltage().getValueAsDouble();
+    }
+
+    public double getSteerAppliedVolts() {
+        return mAngleMotor.getMotorVoltage().getValueAsDouble();
+    }
+
+    public double getDriveCurrentAmps() {
+        return mDriveMotor.getStatorCurrent().getValueAsDouble();
+    }
+
+    public double getSteerCurrentAmps() {
+        return mAngleMotor.getStatorCurrent().getValueAsDouble();
+    }
 }

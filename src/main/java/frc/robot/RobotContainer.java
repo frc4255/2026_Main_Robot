@@ -14,9 +14,14 @@ import edu.wpi.first.wpilibj2.command.button.JoystickButton;
 import frc.robot.Swerve.Swerve;
 import frc.robot.autos.*;
 import frc.robot.commands.*;
-import frc.robot.subsystems.*;
+import frc.robot.subsystems.Intake.Intake;
+import frc.robot.subsystems.Shooter.Flywheel.Flywheel;
+import frc.robot.subsystems.Shooter.Pivot.Pivot;
+import frc.robot.subsystems.Shooter.VariableHood.VariableHood;
+import frc.robot.subsystems.Spindexer.Spindexer;
 import frc.robot.subsystems.Vision.Camera;
 import frc.robot.subsystems.Vision.VisionSubsystem;
+import frc.robot.StateManager;
 
 /**
  * This class is where the bulk of the robot should be declared. Since Command-based is a
@@ -61,7 +66,14 @@ public class RobotContainer {
     private final VisionSubsystem s_VisionSubystem = new VisionSubsystem(
             new Camera[]{rightFrontCam, leftFrontCam, rightRearCam, leftRearCam});
 
+    private final StateManager stateManager = new StateManager();
+
     private final Swerve s_Swerve = new Swerve(s_VisionSubystem);
+    private final Flywheel s_Flywheel = new Flywheel(stateManager::getCurrentState, s_Swerve::getPose);
+    private final VariableHood s_VariableHood = new VariableHood(stateManager::getCurrentState, s_Swerve::getPose);
+    private final Pivot s_Pivot = new Pivot(s_Swerve::getPose);
+    private final Intake s_Intake = new Intake();
+    private final Spindexer s_Spindexer = new Spindexer();
 
 
     /** The container for the robot. Contains subsystems, OI devices, and commands. */
@@ -99,5 +111,33 @@ public class RobotContainer {
     public Command getAutonomousCommand() {
         // An ExampleCommand will run in autonomous
         return new exampleAuto(s_Swerve);
+    }
+
+    public Swerve getSwerve() {
+        return s_Swerve;
+    }
+
+    public VisionSubsystem getVisionSubsystem() {
+        return s_VisionSubystem;
+    }
+
+    public Flywheel getFlywheel() {
+        return s_Flywheel;
+    }
+
+    public VariableHood getVariableHood() {
+        return s_VariableHood;
+    }
+
+    public Pivot getPivot() {
+        return s_Pivot;
+    }
+
+    public Intake getIntake() {
+        return s_Intake;
+    }
+
+    public Spindexer getSpindexer() {
+        return s_Spindexer;
     }
 }

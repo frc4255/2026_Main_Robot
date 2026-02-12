@@ -1,116 +1,85 @@
 package frc.robot.Swerve;
 
-import frc.robot.SwerveModule;
-import frc.lib.util.FlippingUtil;
-import frc.robot.Constants;
-import frc.robot.FieldLayout;
-import edu.wpi.first.math.kinematics.ChassisSpeeds;
-import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
-import edu.wpi.first.apriltag.AprilTag;
+import choreo.trajectory.SwerveSample;
 import edu.wpi.first.math.VecBuilder;
 import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.estimator.SwerveDrivePoseEstimator;
-import edu.wpi.first.math.kinematics.SwerveModulePosition;
-
-import java.lang.annotation.Target;
-import java.util.function.Consumer;
-
-import org.littletonrobotics.junction.Logger;
-
-import com.ctre.phoenix6.configs.MountPoseConfigs;
-import com.ctre.phoenix6.configs.Pigeon2Configuration;
-import com.ctre.phoenix6.hardware.Pigeon2;
-
-import choreo.trajectory.SwerveSample;
-import frc.robot.subsystems.Vision.VisionSubsystem;
-import frc.robot.subsystems.Vision.VisionSubsystem.PoseAndTimestampAndDev;
-
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
+import edu.wpi.first.math.kinematics.ChassisSpeeds;
+import edu.wpi.first.math.kinematics.SwerveDriveKinematics;
+import edu.wpi.first.math.kinematics.SwerveModulePosition;
 import edu.wpi.first.math.kinematics.SwerveModuleState;
-
 import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
-import edu.wpi.first.wpilibj.shuffleboard.Shuffleboard;
+import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
-import edu.wpi.first.wpilibj2.command.Command;
-import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import frc.robot.Constants;
+import frc.robot.sim.SimConstants;
+import frc.robot.subsystems.Vision.VisionSubsystem;
+import frc.robot.subsystems.Vision.VisionSubsystem.PoseAndTimestampAndDev;
+import org.littletonrobotics.junction.Logger;
 
 public class Swerve extends SubsystemBase {
-    public SwerveDrivePoseEstimator m_SwervePoseEstimator;
-    public SwerveModule[] mSwerveMods;
-    public Pigeon2 gyro;
-
-    private VisionSubsystem vision;
+    private final SwerveIO io;
+    private final SwerveIOInputsAutoLogged inputs = new SwerveIOInputsAutoLogged();
+    private final VisionSubsystem vision;
 
     private final PIDController xController = new PIDController(5, 0.0, 0.0);
     private final PIDController yController = new PIDController(5, 0.0, 0.0);
     private final PIDController headingController = new PIDController(5, 0.0, 0.0);
 
+    private final SwerveDrivePoseEstimator poseEstimator;
+
     public Swerve(VisionSubsystem vision) {
+        this(RobotBase.isReal() ? new SwerveIOReal() : new SwerveIOSim(), vision);
+    }
+
+    public Swerve(SwerveIO io, VisionSubsystem vision) {
+        this.io = io;
         this.vision = vision;
-        
-        gyro = new Pigeon2(Constants.Swerve.pigeonID, "Drivetrain");
-        gyro.getConfigurator().apply(new Pigeon2Configuration().withMountPose(new MountPoseConfigs().withMountPoseYaw(180)));
-        gyro.setYaw(0);
-        
-        Timer.delay(1);
 
-        mSwerveMods = new SwerveModule[] {
-            new SwerveModule(0, Constants.Swerve.Mod0.constants),
-            new SwerveModule(1, Constants.Swerve.Mod1.constants),
-            new SwerveModule(2, Constants.Swerve.Mod2.constants),
-            new SwerveModule(3, Constants.Swerve.Mod3.constants)
-        };
+        headingController.enableContinuousInput(-Math.PI, Math.PI);
 
-        m_SwervePoseEstimator =
+        io.updateInputs(inputs);
+        poseEstimator =
             new SwerveDrivePoseEstimator(
                 Constants.Swerve.swerveKinematics,
                 getGyroYaw(),
                 getModulePositions(),
-                new Pose2d(),
+                new Pose2d(
+                        SimConstants.Swerve.START_X_METERS,
+                        SimConstants.Swerve.START_Y_METERS,
+                        Rotation2d.fromDegrees(SimConstants.Swerve.START_HEADING_DEG)),
                 VecBuilder.fill(0.1, 0.1, 0.1),
-                VecBuilder.fill(0.45, 0.45, 6)
-            );
-        
-        headingController.enableContinuousInput(-Math.PI, Math.PI);
-
+                VecBuilder.fill(0.45, 0.45, 6));
 
         resetModulesToAbsolute();
     }
 
     public void drive(Translation2d translation, double rotation, boolean fieldRelative, boolean isOpenLoop) {
-
-        Rotation2d inverse = DriverStation.getAlliance().get() == Alliance.Red ?  new Rotation2d(Math.PI): new Rotation2d();
+        Rotation2d inverse =
+                DriverStation.getAlliance().isPresent() && DriverStation.getAlliance().get() == Alliance.Red
+                        ? new Rotation2d(Math.PI)
+                        : new Rotation2d();
         SwerveModuleState[] swerveModuleStates =
             Constants.Swerve.swerveKinematics.toSwerveModuleStates(
-                fieldRelative ? ChassisSpeeds.fromFieldRelativeSpeeds(
-                                    translation.getX() , 
-                                    translation.getY(), 
-                                    rotation, 
-                                    getHeading().rotateBy(inverse)
-                                )
-                                : new ChassisSpeeds(
-                                    translation.getX(), 
-                                    translation.getY(), 
-                                    rotation)
-                                );
+                fieldRelative
+                    ? ChassisSpeeds.fromFieldRelativeSpeeds(
+                            translation.getX(),
+                            translation.getY(),
+                            rotation,
+                            getHeading().rotateBy(inverse))
+                    : new ChassisSpeeds(translation.getX(), translation.getY(), rotation));
         SwerveDriveKinematics.desaturateWheelSpeeds(swerveModuleStates, Constants.Swerve.maxSpeed);
 
-        Logger.recordOutput("Field Relative?", fieldRelative);
-        
-        for(SwerveModule mod : mSwerveMods){
-            mod.setDesiredState(swerveModuleStates[mod.moduleNumber], isOpenLoop);
-        }
-    }    
+        Logger.recordOutput("Swerve/FieldRelative", fieldRelative);
+        io.setModuleStates(swerveModuleStates, isOpenLoop);
+    }
 
-    //modifies controls such that moving the joystick left and right makes the robot orbit a fixed point (field relative), 
-    //up and down increase/decrease radius of orbit, and heading is always towards element.
-
-    public void FieldElementRelativeDrive(double radiusMeters, double angleRadians, double circleCenterX, double circleCenterY) {
+    public void fieldElementRelativeDrive(double radiusMeters, double angleRadians, double circleCenterX, double circleCenterY) {
         Pose2d pose = getPose();
 
         double circleTargetX = (radiusMeters * Math.cos(angleRadians)) + circleCenterX;
@@ -125,8 +94,7 @@ public class Swerve extends SubsystemBase {
         drive(new Translation2d(xVelocity, yVelocity), rotationVelocity, true, false);
     }
 
-    // heading of swerve will automatically orient itself such that it's aligned with any point (field relative coordinates)
-    public void LockedHeadingDrive(Translation2d translation, double angleRadians, double circleCenterX, double circleCenterY) {
+    public void lockedHeadingDrive(Translation2d translation, double angleRadians, double circleCenterX, double circleCenterY) {
         Pose2d pose = getPose();
 
         double angleToCenter = Math.atan2(circleCenterY - pose.getY(), circleCenterX - pose.getX());
@@ -135,49 +103,40 @@ public class Swerve extends SubsystemBase {
         drive(translation, rotationVelocity, true, false);
     }
 
-
-
     private void follow(ChassisSpeeds speeds) {
         drive(
             new Translation2d(speeds.vxMetersPerSecond, speeds.vyMetersPerSecond),
             speeds.omegaRadiansPerSecond,
             true,
-            false
-        );
+            false);
     }
 
-     public void followTrajectory(SwerveSample sample) {
-        // Get the current pose of the robot
+    public void followTrajectory(SwerveSample sample) {
         Pose2d pose = getPose();
 
-        // Generate the next speeds for the robot
         ChassisSpeeds speeds = new ChassisSpeeds(
             sample.vx + xController.calculate(pose.getX(), sample.x),
             sample.vy + yController.calculate(pose.getY(), sample.y),
-            sample.omega + headingController.calculate(pose.getRotation().getRadians(), sample.heading)
-        );
+            sample.omega + headingController.calculate(pose.getRotation().getRadians(), sample.heading));
 
-        Logger.recordOutput("Swerve Trajectory Sample", sample);
-        // Apply the generated speeds
+        Logger.recordOutput("Swerve/TrajectorySample", sample);
         follow(speeds);
 
-        Logger.recordOutput("Speeds given to Swerve to follow", speeds);
+        Logger.recordOutput("Swerve/FollowSpeeds", speeds);
     }
 
-
-    /* Used by SwerveControllerCommand in Auto */
     public void setModuleStates(SwerveModuleState[] desiredStates) {
         SwerveDriveKinematics.desaturateWheelSpeeds(desiredStates, Constants.Swerve.maxSpeed);
-        
-        for(SwerveModule mod : mSwerveMods){
-            mod.setDesiredState(desiredStates[mod.moduleNumber], false);
-        }
+        io.setModuleStates(desiredStates, false);
     }
 
-    public SwerveModuleState[] getModuleStates(){
-        SwerveModuleState[] states = new SwerveModuleState[4];
-        for(SwerveModule mod : mSwerveMods){
-            states[mod.moduleNumber] = mod.getState();
+    public SwerveModuleState[] getModuleStates() {
+        int count = Math.min(4, inputs.driveVelocityMetersPerSec.length);
+        SwerveModuleState[] states = new SwerveModuleState[count];
+        for (int i = 0; i < count; i++) {
+            states[i] = new SwerveModuleState(
+                    inputs.driveVelocityMetersPerSec[i],
+                    new Rotation2d(inputs.steerPositionRad[i]));
         }
         return states;
     }
@@ -186,103 +145,83 @@ public class Swerve extends SubsystemBase {
         return Constants.Swerve.swerveKinematics.toChassisSpeeds(getModuleStates());
     }
 
-    public SwerveModulePosition[] getModulePositions(){
-        SwerveModulePosition[] positions = new SwerveModulePosition[4];
-        for(SwerveModule mod : mSwerveMods){
-            positions[mod.moduleNumber] = mod.getPosition();
+    public SwerveModulePosition[] getModulePositions() {
+        int count = Math.min(4, inputs.drivePositionMeters.length);
+        SwerveModulePosition[] positions = new SwerveModulePosition[count];
+        for (int i = 0; i < count; i++) {
+            positions[i] =
+                new SwerveModulePosition(
+                    inputs.drivePositionMeters[i],
+                    new Rotation2d(inputs.steerPositionRad[i]));
         }
         return positions;
     }
 
     public Pose2d getPose() {
-        return m_SwervePoseEstimator.getEstimatedPosition();
+        return poseEstimator.getEstimatedPosition();
     }
 
     public void setPose(Pose2d pose) {
-        m_SwervePoseEstimator.resetPosition(getGyroYaw(), getModulePositions(), pose);
+        poseEstimator.resetPosition(getGyroYaw(), getModulePositions(), pose);
     }
 
-    public Rotation2d getHeading(){
+    public Rotation2d getHeading() {
         return getPose().getRotation();
     }
 
-    public void setHeading(Rotation2d heading){
-        m_SwervePoseEstimator.resetPosition(getGyroYaw(), getModulePositions(), new Pose2d(getPose().getTranslation(), heading));
+    public void setHeading(Rotation2d heading) {
+        poseEstimator.resetPosition(
+                getGyroYaw(), getModulePositions(), new Pose2d(getPose().getTranslation(), heading));
     }
 
-    public void zeroHeading(){
-        m_SwervePoseEstimator.resetPosition(getGyroYaw(), getModulePositions(), new Pose2d(getPose().getTranslation(), new Rotation2d()));
+    public void zeroHeading() {
+        poseEstimator.resetPosition(
+                getGyroYaw(), getModulePositions(), new Pose2d(getPose().getTranslation(), new Rotation2d()));
     }
 
-    
-    /* 
-     * Gets the the gyro yaw and converts it to the robot coordinate plane (-180 to 180)
-     */
-
     public Rotation2d getGyroYaw() {
-        return Rotation2d.fromDegrees(gyro.getYaw().getValueAsDouble());
-    } //Why do they keep changing the API? They gotta make up their minds ong
+        return Rotation2d.fromRadians(inputs.gyroYawRad);
+    }
 
-    /* 
-    this was used in 2024 code, is updated now
-
-    public Rotation2d getGyroYaw() {
-        double yaw = gyro.getAngle() % 360;
-
-        if (yaw > 180) {
-            yaw-=360;
-        }
-
-        return Rotation2d.fromDegrees(yaw*-1);
-    }*/
-
-    public void resetModulesToAbsolute(){
-        for(SwerveModule mod : mSwerveMods){
-            mod.resetToAbsolute();
-        }
+    public void resetModulesToAbsolute() {
+        io.resetModulesToAbsolute();
     }
 
     @Override
-    public void periodic(){
+    public void periodic() {
+        io.updateInputs(inputs);
+        Logger.processInputs("Swerve", inputs);
 
-        double[] array = {getPose().getX(), getPose().getY()};
+        double[] poseArray = {getPose().getX(), getPose().getY()};
+        SmartDashboard.putNumberArray("Swerve Pose Estimation", poseArray);
 
-        SmartDashboard.putNumberArray("Swerve Pose Estimation", array);
-
-        m_SwervePoseEstimator.update(getGyroYaw(), getModulePositions());
+        poseEstimator.update(getGyroYaw(), getModulePositions());
         for (PoseAndTimestampAndDev poseAndTimestamp : vision.getResults()) {
-            m_SwervePoseEstimator.addVisionMeasurement(
+            poseEstimator.addVisionMeasurement(
                 poseAndTimestamp.getPose(),
-                poseAndTimestamp.getTimestamp()
-                /*VecBuilder.fill(
-                    stdDev,
-                    stdDev,
-                    5.0
-                )*/
-            );
+                poseAndTimestamp.getTimestamp());
         }
-        
-        //SmartDashboard.putNumberArray("Robot Pose", new Double[]{getPose().getX(), getPose().getY(), getPose().getRotation().getDegrees()});
+
         Logger.recordOutput("Robot Pose2d", getPose());
         Logger.recordOutput("Gyro angle", getGyroYaw().getDegrees());
-        
-        for (SwerveModule mod : mSwerveMods) {
-            Logger.recordOutput("Mod " + mod.moduleNumber + " CANcoder", mod.getCANcoder().getDegrees());
-            Logger.recordOutput("Mod " + mod.moduleNumber + " Angle", mod.getPosition().angle.getDegrees());
-            Logger.recordOutput("Mod " + mod.moduleNumber + " Velocity", mod.getState().speedMetersPerSecond); 
-        }
 
-        for(SwerveModule mod : mSwerveMods){
-            SmartDashboard.putNumber("Mod " + mod.moduleNumber + " CANcoder", mod.getCANcoder().getDegrees());
-            SmartDashboard.putNumber("Mod " + mod.moduleNumber + " Angle", mod.getPosition().angle.getDegrees());
-            SmartDashboard.putNumber("Mod " + mod.moduleNumber + " Velocity", mod.getState().speedMetersPerSecond);    
-        }
+        int count = Math.min(4, inputs.steerPositionRad.length);
+        for (int i = 0; i < count; i++) {
+            Logger.recordOutput("Mod " + i + " CANcoder", inputs.cancoderDegrees[i]);
+            Logger.recordOutput("Mod " + i + " Angle", Math.toDegrees(inputs.steerPositionRad[i]));
+            Logger.recordOutput("Mod " + i + " Velocity", inputs.driveVelocityMetersPerSec[i]);
 
-        for (SwerveModule mod : mSwerveMods) {
-            SmartDashboard.putNumberArray("Module " + mod.moduleNumber, 
-                    new double[] {mod.getCANcoder().getDegrees(), 
-                    mod.getPosition().angle.getDegrees(), 
-                    mod.getState().speedMetersPerSecond});
+            SmartDashboard.putNumber("Mod " + i + " CANcoder", inputs.cancoderDegrees[i]);
+            SmartDashboard.putNumber("Mod " + i + " Angle", Math.toDegrees(inputs.steerPositionRad[i]));
+            SmartDashboard.putNumber("Mod " + i + " Velocity", inputs.driveVelocityMetersPerSec[i]);
+
+            SmartDashboard.putNumberArray(
+                "Module " + i,
+                new double[] {
+                    inputs.cancoderDegrees[i],
+                    Math.toDegrees(inputs.steerPositionRad[i]),
+                    inputs.driveVelocityMetersPerSec[i]
+                });
         }
 
         SmartDashboard.putNumber("Gyro angle", getGyroYaw().getDegrees());

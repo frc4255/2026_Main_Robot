@@ -3,21 +3,14 @@ package frc.robot.subsystems.Shooter.VariableHood;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.wpilibj.RobotController;
 import edu.wpi.first.wpilibj.Timer;
+import frc.robot.sim.SimConstants;
 
 /**
  * Lightweight sim modeled similarly to the flywheel sim: a first-order
- * acceleration model with clamped velocity and soft angle limits. Values are
- * placeholders—tune for the Kraken-driven hood.
+ * acceleration model with clamped velocity and soft angle limits.
  */
 public class VariableHoodIOSim implements VariableHoodIO {
-    // Rough limits; adjust for your mechanism
-    private static final double MAX_VELOCITY_RAD_PER_SEC = Math.toRadians(180.0);
-    private static final double MAX_ACCELERATION_RAD_PER_SEC_SQ = Math.toRadians(720.0);
-    private static final double DAMPING_COEFFICIENT = 1.2;
-    private static final double MIN_ANGLE_RAD = Math.toRadians(0.0);
-    private static final double MAX_ANGLE_RAD = Math.toRadians(80.0);
-
-    private double positionRad = Math.toRadians(10.0);
+    private double positionRad = SimConstants.HoodSim.START_ANGLE_RAD;
     private double velocityRadPerSec = 0.0;
     private double appliedVolts = 0.0;
     private double lastTimestamp = Timer.getFPGATimestamp();
@@ -27,27 +20,27 @@ public class VariableHoodIOSim implements VariableHoodIO {
         double now = Timer.getFPGATimestamp();
         double dt = now - lastTimestamp;
         if (dt <= 0.0 || dt > 0.1) {
-            dt = 0.02;
+            dt = SimConstants.LOOP_PERIOD_S;
         }
         lastTimestamp = now;
 
-        double acceleration = (appliedVolts / RobotController.getBatteryVoltage()) * MAX_ACCELERATION_RAD_PER_SEC_SQ
-                - velocityRadPerSec * DAMPING_COEFFICIENT;
+        double acceleration = (appliedVolts / RobotController.getBatteryVoltage()) * SimConstants.HoodSim.MAX_ACCELERATION_RAD_PER_SEC_SQ
+                - velocityRadPerSec * SimConstants.HoodSim.DAMPING_COEFFICIENT;
 
         velocityRadPerSec += acceleration * dt;
         velocityRadPerSec = MathUtil.clamp(
                 velocityRadPerSec,
-                -MAX_VELOCITY_RAD_PER_SEC,
-                MAX_VELOCITY_RAD_PER_SEC
+                -SimConstants.HoodSim.MAX_VELOCITY_RAD_PER_SEC,
+                SimConstants.HoodSim.MAX_VELOCITY_RAD_PER_SEC
         );
 
         positionRad += velocityRadPerSec * dt;
         // Soft limits on hood angle
-        if (positionRad < MIN_ANGLE_RAD) {
-            positionRad = MIN_ANGLE_RAD;
+        if (positionRad < SimConstants.HoodSim.MIN_ANGLE_RAD) {
+            positionRad = SimConstants.HoodSim.MIN_ANGLE_RAD;
             velocityRadPerSec = Math.max(0.0, velocityRadPerSec);
-        } else if (positionRad > MAX_ANGLE_RAD) {
-            positionRad = MAX_ANGLE_RAD;
+        } else if (positionRad > SimConstants.HoodSim.MAX_ANGLE_RAD) {
+            positionRad = SimConstants.HoodSim.MAX_ANGLE_RAD;
             velocityRadPerSec = Math.min(0.0, velocityRadPerSec);
         }
 
@@ -75,7 +68,7 @@ public class VariableHoodIOSim implements VariableHoodIO {
 
     @Override
     public void resetPositionRadians(double positionRadians) {
-        positionRad = MathUtil.clamp(positionRadians, MIN_ANGLE_RAD, MAX_ANGLE_RAD);
+        positionRad = MathUtil.clamp(positionRadians, SimConstants.HoodSim.MIN_ANGLE_RAD, SimConstants.HoodSim.MAX_ANGLE_RAD);
         velocityRadPerSec = 0.0;
     }
 }

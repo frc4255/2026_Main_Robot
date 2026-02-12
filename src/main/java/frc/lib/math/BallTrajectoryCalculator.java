@@ -10,8 +10,8 @@ package frc.lib.math;
 public final class BallTrajectoryCalculator {
     /*
      * These fields represent the relative position of the target in the
-     * shooter’s coordinate system.  They are computed internally from the
-     * absolute target position, the robot’s pose on the field and the
+     * shooters coordinate system.  They are computed internally from the
+     * absolute target position, the robots pose on the field and the
      * mechanical offset between the robot origin and the muzzle of the
      * shooter.  x_i1 and y_i1 correspond to the horizontal displacement from
      * the shooter to the target while z_i is the height of the ball above
@@ -32,7 +32,7 @@ public final class BallTrajectoryCalculator {
     // Launch pitch angle in radians (0 is horizontal, positive pitches up)
     private double theta_v;
 
-    // Robot’s current heading in radians (0 is field‑x, CCW positive)
+    // Robots current heading in radians (0 is fieldx, CCW positive)
     private double theta_b;
 
     // Delay between vision measurement and when the ball leaves the shooter (s)
@@ -42,8 +42,8 @@ public final class BallTrajectoryCalculator {
      * Internal values derived from the above inputs.  xi/yi correspond to the
      * effective horizontal coordinates of the target at the moment of launch,
      * theta_h is the turret yaw angle required to aim at that target, and v
-     * is the magnitude of the ball’s velocity with respect to the field once
-     * the robot’s motion has been taken into account.
+     * is the magnitude of the balls velocity with respect to the field once
+     * the robots motion has been taken into account.
      */
     private double xi;
     private double yi;
@@ -53,11 +53,11 @@ public final class BallTrajectoryCalculator {
     /*
      * Physical constants.  These match the values used in the Desmos model.
      *
-     * ρ      – density of air (kg/m³)
-     * C_D    – drag coefficient of the spherical game piece
-     * radius – radius of the ball (m)
-     * m      – mass of the ball (kg)
-     * g      – gravitational acceleration (m/s²)
+     *        density of air (kg/m)
+     * C_D     drag coefficient of the spherical game piece
+     * radius  radius of the ball (m)
+     * m       mass of the ball (kg)
+     * g       gravitational acceleration (m/s)
      */
     private static final double AIR_DENSITY = 1.206;
     private static final double DRAG_COEFFICIENT = 0.45;
@@ -69,14 +69,14 @@ public final class BallTrajectoryCalculator {
     private double dt = 0.01;
     private double tMax = 5.0;
 
-    // Pre‑computed constants for drag and weight
+    // Precomputed constants for drag and weight
     private final double area;
     private final double dragConstant;
     private final double weight;
 
     /*
      * The following fields store the absolute pose of the robot and target
-     * along with the shooter’s offset.  They are used to derive the
+     * along with the shooters offset.  They are used to derive the
      * relative launch position x_i1/y_i1/z_i and to convert the simulated
      * horizontal travel back into absolute field coordinates.  All angles are
      * specified in degrees for the convenience of callers.
@@ -99,11 +99,11 @@ public final class BallTrajectoryCalculator {
     private double ballZ;
 
     // Optional stopping height for the simulation.  If useTargetHeight is
-    // true then the vertical integration terminates when the ball’s height
+    // true then the vertical integration terminates when the balls height
     // reaches this value (measured from the ground).  This allows the
     // calculator to predict the horizontal distance when the ball crosses a
     // specified goal height.  When false the integration runs until the
-    // ball hits the ground (height ≤ 0).
+    // ball hits the ground (height  0).
     private boolean useTargetHeight;
     private double targetHeight;
 
@@ -113,11 +113,11 @@ public final class BallTrajectoryCalculator {
      * respective setters if finer or coarser integration steps are desired.
      */
     public BallTrajectoryCalculator() {
-        // cross‑sectional area of the ball
+        // crosssectional area of the ball
         area = Math.PI * BALL_RADIUS * BALL_RADIUS;
-        // constant factor in quadratic drag: ½·ρ·C_D·A
+        // constant factor in quadratic drag: C_DA
         dragConstant = 0.5 * AIR_DENSITY * DRAG_COEFFICIENT * area;
-        // gravitational force = m·g
+        // gravitational force = mg
         weight = BALL_MASS * GRAVITY;
     }
 
@@ -154,9 +154,9 @@ public final class BallTrajectoryCalculator {
 
     /**
      * Configures the calculator using absolute field coordinates.  This
-     * convenience method accepts the robot’s pose, the mechanical offset
+     * convenience method accepts the robots pose, the mechanical offset
      * between the robot origin and the muzzle of the shooter, and the
-     * location of the target.  It computes the ball’s launch point in field
+     * location of the target.  It computes the balls launch point in field
      * coordinates, derives the relative horizontal displacement to the target
      * and delegates to {@link #setInitialConditions(double, double, double,
      * double, double, double, double, double)}.  All angles are supplied
@@ -166,8 +166,8 @@ public final class BallTrajectoryCalculator {
      * @param targetY  y coordinate of the target on the field (m)
      * @param targetZ  z coordinate of the target on the field (m).  If this
      *                 value is positive the vertical integration will stop when
-     *                 the ball’s height falls to {@code targetZ}, allowing the
-     *                 caller to compute the distance to a raised goal.  Non‑positive
+     *                 the balls height falls to {@code targetZ}, allowing the
+     *                 caller to compute the distance to a raised goal.  Nonpositive
      *                 values disable this feature and the simulation will run
      *                 until the ball hits the ground.
      * @param robotX   x coordinate of the robot on the field (m)
@@ -199,7 +199,7 @@ public final class BallTrajectoryCalculator {
         this.offsetZ = offsetZ;
         // Determine whether to stop the simulation at a particular height.
         // A positive targetZ indicates the desired hit height above the ground.
-        // Non‑positive values (≤ 0) disable the height stopping condition.
+        // Nonpositive values ( 0) disable the height stopping condition.
         if (targetZ > 0.0) {
             this.useTargetHeight = true;
             this.targetHeight = targetZ;
@@ -207,16 +207,16 @@ public final class BallTrajectoryCalculator {
             this.useTargetHeight = false;
             this.targetHeight = 0.0;
         }
-        // compute the ball’s launch point in field coordinates by rotating the
-        // shooter offset around the robot’s heading and adding it to the
-        // robot’s position.  The rotation accounts for the robot’s yaw only
+        // compute the balls launch point in field coordinates by rotating the
+        // shooter offset around the robots heading and adding it to the
+        // robots position.  The rotation accounts for the robots yaw only
         // (pitch and roll are assumed negligible for targeting purposes).
         double headingRad = Math.toRadians(theta_b);
         this.ballX = robotX + offsetX * Math.cos(headingRad) - offsetY * Math.sin(headingRad);
         this.ballY = robotY + offsetX * Math.sin(headingRad) + offsetY * Math.cos(headingRad);
         this.ballZ = robotZ + offsetZ;
         // derive the relative displacement from the muzzle to the target.  For
-        // the horizontal components we subtract the ball’s position from the
+        // the horizontal components we subtract the balls position from the
         // absolute target position.  The vertical component z_i is simply the
         // height of the ball at launch.
         double relX = targetX - this.ballX;
@@ -250,8 +250,8 @@ public final class BallTrajectoryCalculator {
 
     /**
      * Computes the effective horizontal target position at the moment the ball
-     * leaves the shooter.  The target’s measured coordinates (x_i1, y_i1) are
-     * adjusted for the time delay t_h and the robot’s motion v_b along its
+     * leaves the shooter.  The targets measured coordinates (x_i1, y_i1) are
+     * adjusted for the time delay t_h and the robots motion v_b along its
      * heading theta_b.  After calling this method the fields {@link #xi}
      * and {@link #yi} contain these updated coordinates.
      */
@@ -265,20 +265,20 @@ public final class BallTrajectoryCalculator {
     /**
      * Determines the turret yaw angle required to align the shooter with the
      * target.  The formula used here is a direct transcription of the
-     * Desmos expression for θ_h, derived by resolving the relative motion of
-     * the robot and the ball’s initial velocity.  This method assumes
+     * Desmos expression for _h, derived by resolving the relative motion of
+     * the robot and the balls initial velocity.  This method assumes
      * {@link #computeLaunchCoordinates()} has already been called.
      */
     public void computeTurretAngle() {
         // project the vector difference between the robot and the target onto
-        // the robot’s heading to obtain the horizontal error.  The arcsin
+        // the robots heading to obtain the horizontal error.  The arcsin
         // formulation comes from the law of sines in the velocity triangle.
         double numer = yi * v_b * Math.cos(theta_b) - xi * v_b * Math.sin(theta_b);
         double denom = v_i * Math.cos(theta_v) * Math.hypot(xi, yi);
         // avoid division by zero or invalid asin arguments.  If denom is zero
         // (e.g. the ball is shot straight up or the target lies directly
         // above/below), the first term vanishes and the turret should simply
-        // aim directly at the target’s horizontal bearing.
+        // aim directly at the targets horizontal bearing.
         if (Math.abs(denom) < 1e-9) {
             // theta_h is just the direction to the target in the x/y plane
             // relative to the robot: atan2(y, x)
@@ -294,8 +294,8 @@ public final class BallTrajectoryCalculator {
     }
 
     /**
-     * Computes the ball’s speed relative to the field at launch by combining
-     * the robot’s velocity vector with the ball’s muzzle velocity vector by
+     * Computes the balls speed relative to the field at launch by combining
+     * the robots velocity vector with the balls muzzle velocity vector by
      * resolving both into field-frame components and summing them.
      */
     public void computeFieldRelativeSpeed() {
@@ -318,7 +318,7 @@ public final class BallTrajectoryCalculator {
     }
 
     /**
-     * Returns the turret yaw angle θₕ in degrees once computed via
+     * Returns the turret yaw angle  in degrees once computed via
      * {@link #computeTurretAngle()}.  If the angle has not been computed yet
      * this method returns 0.
      */
@@ -327,7 +327,7 @@ public final class BallTrajectoryCalculator {
     }
 
     /**
-     * Returns the ball’s speed relative to the field at launch (m/s).  Call
+     * Returns the balls speed relative to the field at launch (m/s).  Call
      * {@link #computeFieldRelativeSpeed()} before using this value.
      */
     public double getFieldRelativeSpeed() {
@@ -335,37 +335,37 @@ public final class BallTrajectoryCalculator {
     }
 
     /**
-     * Numerically integrates the ball’s equations of motion in the vertical
+     * Numerically integrates the balls equations of motion in the vertical
      * plane using a simple trapezoidal scheme.  At each time step the
      * instantaneous acceleration components due to drag and gravity are
      * computed and used to update the velocity components; the position
      * components are then updated by averaging the old and new velocities.
      *
-     * <p>The simulation terminates early if the ball’s height drops to zero or
+     * <p>The simulation terminates early if the balls height drops to zero or
      * below, indicating it has hit the ground.  The returned array contains
-     * the horizontal travel distance along the shooter’s forward axis and the
+     * the horizontal travel distance along the shooters forward axis and the
      * final height at the end of the simulation (which will typically be
      * zero).</p>
      *
      * <p>Note that this integration deals only with the vertical plane.  The
      * caller is responsible for projecting these results into the field
-     * coordinate frame using the turret angle and the robot’s heading.</p>
+     * coordinate frame using the turret angle and the robots heading.</p>
      *
      * If a positive {@code targetZ} was provided to {@link #configure}, the
-     * integration will terminate early when the ball’s height drops to that
+     * integration will terminate early when the balls height drops to that
      * value.  Otherwise the integration continues until the ball hits the
-     * ground (height ≤ 0).  The returned array contains three values: the
-     * horizontal distance travelled in the shooter’s plane, the height at
+     * ground (height  0).  The returned array contains three values: the
+     * horizontal distance travelled in the shooters plane, the height at
      * the stopping point (either {@code targetZ} or 0), and the elapsed time.
      *
      * @return an array {horizontalDistance, heightAtStop, time} where the
      *         second element is the height at which the simulation stopped
      */
     public double[] simulateVerticalTrajectory() {
-        // initial horizontal velocity in the shooter’s plane combines the
-        // robot’s speed along the turret direction and the muzzle’s horizontal
+        // initial horizontal velocity in the shooters plane combines the
+        // robots speed along the turret direction and the muzzles horizontal
         // component.  The turret yaw theta_h is measured relative to the robot
-        // heading, so the robot’s projection onto the turret axis is v_b*cos(theta_h).
+        // heading, so the robots projection onto the turret axis is v_b*cos(theta_h).
         double vx = v_b * Math.cos(theta_h) + v_i * Math.cos(theta_v);
         // initial vertical velocity comes solely from the muzzle velocity
         double vy = v_i * Math.sin(theta_v);
@@ -382,7 +382,7 @@ public final class BallTrajectoryCalculator {
         for (int i = 0; i < steps; i++) {
             // magnitude of the velocity vector
             double v1 = Math.hypot(vx, vy);
-            // scaled drag coefficient C·v = (½·ρ·C_D·A) * v
+            // scaled drag coefficient Cv = (C_DA) * v
             double Cv = dragConstant * v1;
 
             // accelerations from drag and gravity
@@ -444,11 +444,11 @@ public final class BallTrajectoryCalculator {
 
     /**
      * Projects the result of {@link #simulateVerticalTrajectory()} into the
-     * field coordinate frame.  This method uses the turret angle θₕ and the
-     * robot heading θ_b to rotate the horizontal distance travelled by the
+     * field coordinate frame.  This method uses the turret angle  and the
+     * robot heading _b to rotate the horizontal distance travelled by the
      * ball in the shooter plane into an (x, y) pair in field coordinates.
      *
-     * @param horizontalDistance the distance travelled in the shooter’s plane
+     * @param horizontalDistance the distance travelled in the shooters plane
      * @return a two element array containing the x and y offsets in field
      * coordinates relative to the shooter
      */
@@ -463,7 +463,7 @@ public final class BallTrajectoryCalculator {
     /**
      * Computes the full predicted flight of the ball in field coordinates.  This
      * convenience method executes all the necessary steps: adjusting the target
-     * position for robot motion, computing the turret angle and field‑relative
+     * position for robot motion, computing the turret angle and fieldrelative
      * speed, integrating the vertical trajectory and then rotating the result
      * back into the field frame.  The returned array contains three values:
      * the absolute landing coordinates (x, y) in the field frame and the
@@ -483,11 +483,11 @@ public final class BallTrajectoryCalculator {
         double[] vertical = simulateVerticalTrajectory();
         double horizontal = vertical[0];
         // rotate the horizontal travel into the field frame using the turret
-        // yaw and the robot’s heading.  The returned offset is relative to
-        // the shooter’s muzzle at the moment of launch.  During the delay
+        // yaw and the robots heading.  The returned offset is relative to
+        // the shooters muzzle at the moment of launch.  During the delay
         // between detection and launch the robot travels t_h metres at v_b,
         // therefore the muzzle translates accordingly.  We add this
-        // translation to the pre‑computed muzzle position (ballX/ballY) and
+        // translation to the precomputed muzzle position (ballX/ballY) and
         // then apply the rotated offset to obtain absolute landing
         // coordinates.
         double[] offset = rotateToFieldFrame(horizontal);
