@@ -9,6 +9,7 @@ import frc.robot.subsystems.Shooter.Pivot.Pivot;
 import frc.robot.subsystems.Shooter.VariableHood.VariableHood;
 import frc.robot.subsystems.Spindexer.Spindexer;
 import frc.robot.subsystems.Vision.VisionSubsystem;
+import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 
 /**
  * Central simulation controller. Only created when running in simulation.
@@ -26,7 +27,8 @@ public class SimManager {
         Flywheel flywheel = container.getFlywheel();
         Intake intake = container.getIntake();
         Spindexer spindexer = container.getSpindexer();
-        visualizer = new SimVisualizer(pivot, hood, flywheel, intake, spindexer);
+        CommandXboxController driver = container.getDriverController();
+        visualizer = new SimVisualizer(pivot, hood, flywheel, intake, spindexer, driver);
     }
 
     public void update() {

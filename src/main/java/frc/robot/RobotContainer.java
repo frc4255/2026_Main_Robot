@@ -1,19 +1,22 @@
 package frc.robot;
 
+import java.util.function.DoubleSupplier;
 import org.photonvision.PhotonCamera;
 
 import edu.wpi.first.math.geometry.Rotation3d;
 import edu.wpi.first.math.geometry.Transform3d;
 import edu.wpi.first.math.geometry.Translation3d;
 import edu.wpi.first.wpilibj.GenericHID;
-import edu.wpi.first.wpilibj.Joystick;
-import edu.wpi.first.wpilibj.XboxController;
+import edu.wpi.first.wpilibj.RobotBase;
+import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.InstantCommand;
-import edu.wpi.first.wpilibj2.command.button.JoystickButton;
+import edu.wpi.first.wpilibj2.command.RunCommand;
+import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.Swerve.Swerve;
 import frc.robot.autos.*;
 import frc.robot.commands.*;
+import frc.robot.sim.SimConstants;
 import frc.robot.subsystems.Intake.Intake;
 import frc.robot.subsystems.Shooter.Flywheel.Flywheel;
 import frc.robot.subsystems.Shooter.Pivot.Pivot;
@@ -30,8 +33,14 @@ import frc.robot.StateManager;
  * subsystems, commands, and button mappings) should be declared here.
  */
 public class RobotContainer {
+    private static final double LOOP_PERIOD_S = 0.02;
+    private static final double PIVOT_MANUAL_RATE_DEG_PER_SEC = 60.0;
+    private static final double HOOD_MANUAL_RATE_DEG_PER_SEC = 40.0;
+    private static final double FLYWHEEL_MANUAL_RPM = 5500.0;
+    private static final double TRIGGER_THRESHOLD = 0.2;
+
     /* Controllers */
-    private final Joystick driver = new Joystick(0);
+    private final CommandXboxController driver = new CommandXboxController(0);
 
      /* When viewed from behind the bot */ //OFFSETS NEED TO BE REDONE I HAVE NO CLUE WHAT BOT THESE ARE FROM
     private final Camera leftFrontCam = new Camera(new PhotonCamera("Left_Forward"), 
@@ -52,14 +61,17 @@ public class RobotContainer {
 
     //private final Camera LLCam = new Camera(new PhotonCamera("LLCam"), new Transform3d(new Translation3d(0.135, 0, 0.204), new Rotation3d(0, -1.04, 0)));*/
 
-    /* Drive Controls */
-    private final int translationAxis = XboxController.Axis.kLeftY.value;
-    private final int strafeAxis = XboxController.Axis.kLeftX.value;
-    private final int rotationAxis = XboxController.Axis.kRightX.value;
-
     /* Driver Buttons */
-    private final JoystickButton zeroGyro = new JoystickButton(driver, XboxController.Button.kY.value);
-    private final JoystickButton robotCentric = new JoystickButton(driver, XboxController.Button.kLeftBumper.value);
+    private final Trigger zeroGyro = driver.start();
+    private final Trigger robotCentric = driver.back();
+    private final Trigger leftBumper = driver.leftBumper();
+    private final Trigger rightBumper = driver.rightBumper();
+    private final Trigger buttonY = driver.y();
+    private final Trigger buttonB = driver.b();
+    private final Trigger buttonA = driver.a();
+    private final Trigger buttonX = driver.x();
+    private final Trigger rightTrigger = new Trigger(() -> getRightTriggerAxis() > TRIGGER_THRESHOLD);
+    private final Trigger leftTrigger = new Trigger(() -> getLeftTriggerAxis() > TRIGGER_THRESHOLD);
 
     /* Subsystems */
     
@@ -81,9 +93,9 @@ public class RobotContainer {
         s_Swerve.setDefaultCommand(
             new TeleopSwerve(
                 s_Swerve, 
-                () -> -driver.getRawAxis(translationAxis), 
-                () -> -driver.getRawAxis(strafeAxis), 
-                () -> -driver.getRawAxis(rotationAxis), 
+                () -> -getLeftY(), 
+                () -> -getLeftX(), 
+                () -> -getRightX(), 
                 () -> robotCentric.getAsBoolean()
             )
         );
@@ -101,6 +113,76 @@ public class RobotContainer {
     private void configureButtonBindings() {
         /* Driver Buttons */
         zeroGyro.onTrue(new InstantCommand(() -> s_Swerve.zeroHeading()));
+
+        leftTrigger.whileTrue(
+                new RunCommand(() -> {
+                    s_Intake.deploy();
+                    s_Intake.intakeFuel();
+                    s_Spindexer.runSpindexer();
+                }, s_Intake, s_Spindexer))
+                .onFalse(new InstantCommand(() -> {
+                    s_Intake.stow();
+                    s_Intake.stopRoller();
+                    s_Spindexer.stopSpindexer();
+                }, s_Intake, s_Spindexer));
+
+        leftBumper.whileTrue(new RunCommand(() -> jogPivot(-1.0), s_Pivot));
+        rightBumper.whileTrue(new RunCommand(() -> jogPivot(1.0), s_Pivot));
+
+        buttonY.whileTrue(new RunCommand(() -> jogHood(1.0), s_VariableHood));
+        buttonB.whileTrue(new RunCommand(() -> jogHood(-1.0), s_VariableHood));
+
+        buttonA.whileTrue(new RunCommand(() -> {
+            s_Flywheel.shoot();
+            s_Flywheel.speedRequest(FLYWHEEL_MANUAL_RPM);
+        }, s_Flywheel)).onFalse(new InstantCommand(() -> {
+            s_Flywheel.Idle();
+            s_Flywheel.stop();
+        }, s_Flywheel));
+
+        buttonX.onTrue(new InstantCommand(() -> {
+            s_Intake.stow();
+            s_Intake.stopRoller();
+            s_Spindexer.stopSpindexer();
+            s_Pivot.setGoalRadians(0.0);
+            s_VariableHood.setAngleRadians(0.0);
+            s_Flywheel.Idle();
+            s_Flywheel.stop();
+        }, s_Intake, s_Spindexer, s_Pivot, s_VariableHood, s_Flywheel));
+    }
+
+    private void jogPivot(double direction) {
+        double stepRad = Math.toRadians(PIVOT_MANUAL_RATE_DEG_PER_SEC * LOOP_PERIOD_S);
+        s_Pivot.setGoalRadians(s_Pivot.getAngleRadians() + stepRad * direction);
+    }
+
+    private void jogHood(double direction) {
+        double stepRad = Math.toRadians(HOOD_MANUAL_RATE_DEG_PER_SEC * LOOP_PERIOD_S);
+        s_VariableHood.setAngleRadians(s_VariableHood.getAngleRadians() + stepRad * direction);
+    }
+
+    private double getAxis(int simAxis, DoubleSupplier realAxis) {
+        return RobotBase.isSimulation() ? driver.getHID().getRawAxis(simAxis) : realAxis.getAsDouble();
+    }
+
+    private double getLeftX() {
+        return getAxis(SimConstants.DriverControls.LEFT_X_AXIS, driver::getLeftX);
+    }
+
+    private double getLeftY() {
+        return getAxis(SimConstants.DriverControls.LEFT_Y_AXIS, driver::getLeftY);
+    }
+
+    private double getRightX() {
+        return getAxis(SimConstants.DriverControls.RIGHT_X_AXIS, driver::getRightX);
+    }
+
+    private double getLeftTriggerAxis() {
+        return getAxis(SimConstants.DriverControls.LEFT_TRIGGER_AXIS, driver::getLeftTriggerAxis);
+    }
+
+    private double getRightTriggerAxis() {
+        return getAxis(SimConstants.DriverControls.RIGHT_TRIGGER_AXIS, driver::getRightTriggerAxis);
     }
 
     /**
@@ -139,5 +221,9 @@ public class RobotContainer {
 
     public Spindexer getSpindexer() {
         return s_Spindexer;
+    }
+
+    public CommandXboxController getDriverController() {
+        return driver;
     }
 }

@@ -2,6 +2,7 @@ package frc.robot.Swerve;
 
 import com.ctre.phoenix6.configs.MountPoseConfigs;
 import com.ctre.phoenix6.configs.Pigeon2Configuration;
+import com.ctre.phoenix6.CANBus;
 import com.ctre.phoenix6.hardware.Pigeon2;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.kinematics.SwerveModuleState;
@@ -11,7 +12,7 @@ import frc.robot.SwerveModule;
 
 public class SwerveIOReal implements SwerveIO {
     private final Pigeon2 gyro =
-            new Pigeon2(Constants.Swerve.pigeonID, "Drivetrain");
+            new Pigeon2(Constants.Swerve.pigeonID, new CANBus("Drivetrain"));
 
     private final SwerveModule[] modules = new SwerveModule[] {
         new SwerveModule(0, Constants.Swerve.Mod0.constants),

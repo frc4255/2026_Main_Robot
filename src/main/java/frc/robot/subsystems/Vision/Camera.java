@@ -3,21 +3,14 @@ package frc.robot.subsystems.Vision;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
 
-import org.littletonrobotics.junction.Logger;
 import org.photonvision.EstimatedRobotPose;
 import org.photonvision.PhotonCamera;
 import org.photonvision.PhotonPoseEstimator;
-import org.photonvision.PhotonUtils;
-import org.photonvision.PhotonPoseEstimator.PoseStrategy;
 import org.photonvision.targeting.PhotonPipelineResult;
 import org.photonvision.targeting.PhotonTrackedTarget;
 
-import com.fasterxml.jackson.databind.annotation.JsonAppend.Attr;
-
 import edu.wpi.first.apriltag.AprilTagFieldLayout;
-
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Pose3d;
 import edu.wpi.first.math.geometry.Transform3d;
@@ -36,12 +29,11 @@ import frc.robot.subsystems.Vision.VisionSubsystem.PoseAndTimestampAndDev;
 import edu.wpi.first.apriltag.AprilTagFields;
 
 public class Camera {
-    private PhotonCamera cam;
-    private PhotonPoseEstimator poseEstimator;
+    private final PhotonCamera cam;
+    private final PhotonPoseEstimator poseEstimator;
     public List<PhotonTrackedTarget> targets = new ArrayList<>();
-    private Optional<PoseAndTimestampAndDev> estimate = null;
+    private Optional<PoseAndTimestampAndDev> estimate = Optional.empty();
     private Optional<Double> poseStdDevs;
-    private Supplier<Pose2d> robotPoseSupplier;
     private final Transform3d robotToCam;
 
 
@@ -55,12 +47,9 @@ public class Camera {
         this.cam = cam;
         this.robotToCam = robotToCam;
 
-        poseEstimator = new PhotonPoseEstimator(
-            AprilTagFieldLayout.loadField(
-                isWeldedField ? AprilTagFields.k2026RebuiltWelded : AprilTagFields.k2026RebuiltAndymark),
-            PoseStrategy.MULTI_TAG_PNP_ON_COPROCESSOR,
-            robotToCam
-        );
+        AprilTagFieldLayout fieldLayout = AprilTagFieldLayout.loadField(
+                isWeldedField ? AprilTagFields.k2026RebuiltWelded : AprilTagFields.k2026RebuiltAndymark);
+        poseEstimator = new PhotonPoseEstimator(fieldLayout, robotToCam);
 
 
         DataLog log = DataLogManager.getLog();
@@ -71,7 +60,7 @@ public class Camera {
   
     public void updateCameraPoseEntry() {
         // Check if there is an estimate available
-        if (estimate != null) {
+        if (estimate.isPresent()) {
             Pose2d pose = estimate.get().getPose();
             
             // Flatten the Pose2d data into individual components
@@ -82,7 +71,6 @@ public class Camera {
             // Append the pose data to the DoubleArrayLogEntry
             SmartDashboard.putNumberArray(cam.getName() + "Pose Estimate", poseData);
             cameraPoseEntry.append(poseData);
-        } else {
         }
     }
      
@@ -96,11 +84,16 @@ public class Camera {
 
     public void updateEstimate() {
         /* Clear last estimate */
-        estimate = null;
+        estimate = Optional.empty();
 
-        //TODO: Fix use of deprecated function
-        var opt = poseEstimator.update(cam.getLatestResult());
-        EstimatedRobotPose result = opt.isPresent() ? opt.get() : null;
+        List<PhotonPipelineResult> results = cam.getAllUnreadResults();
+        if (results.isEmpty()) {
+            return;
+        }
+
+        PhotonPipelineResult latestResult = results.get(results.size() - 1);
+        Optional<EstimatedRobotPose> opt = poseEstimator.estimateCoprocMultiTagPose(latestResult);
+        EstimatedRobotPose result = opt.orElse(null);
 
         if (result != null) {
             Pose3d pose = result.estimatedPose;
@@ -124,16 +117,18 @@ public class Camera {
                     shouldRejectPose = true;
                 }
 
-                if (robotPoseSupplier != null) {
-                    Translation3d translation = target.getBestCameraToTarget().getTranslation();
-                    tagDistances.add(Math.hypot(translation.getX(), translation.getY()));
-                }
+                Translation3d translation = target.getBestCameraToTarget().getTranslation();
+                tagDistances.add(Math.hypot(translation.getX(), translation.getY()));
             }
 
             double sum = 0.0;
 
             for (double distance : tagDistances) {
                 sum += distance;
+            }
+
+            if (tagDistances.isEmpty()) {
+                return;
             }
 
             double meanDist = sum/tagDistances.size();
@@ -153,7 +148,11 @@ public class Camera {
 
     public void updateTargets() {
         targets.clear();
-        PhotonPipelineResult result = cam.getLatestResult();
+        List<PhotonPipelineResult> results = cam.getAllUnreadResults();
+        if (results.isEmpty()) {
+            return;
+        }
+        PhotonPipelineResult result = results.get(results.size() - 1);
         
         if (result.hasTargets()) {
             List<PhotonTrackedTarget> trgts = result.getTargets();

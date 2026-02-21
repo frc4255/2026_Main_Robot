@@ -53,7 +53,7 @@ public class VisionSubsystem extends SubsystemBase {
             cam.updateEstimate();
             cam.updateCameraPoseEntry();
             Optional<PoseAndTimestampAndDev> camEst = cam.getEstimate();
-            if (camEst != null) {
+            if (camEst.isPresent()) {
                 results.add(camEst.get());
                 Logger.recordOutput("Camera " + cam + " Pose", camEst.get().getPose());
             }

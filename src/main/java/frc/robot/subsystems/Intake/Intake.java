@@ -16,9 +16,6 @@ public class Intake extends SubsystemBase {
     private final ProfiledPIDController pivotPID;
     private final ArmFeedforward pivotFF;
 
-    private static final double deployPosition = 1.0; // rotations TODO tune
-    private static final double stowPosition = 0.0;   // rotations TODO tune
-
     private double pivotGoalRot;
 
     public Intake() {
@@ -60,11 +57,11 @@ public class Intake extends SubsystemBase {
     }
 
     public void deploy() {
-        setPivotGoal(deployPosition);
+        setPivotGoal(Constants.Intake.DEPLOY_POSITION_ROT);
     }
 
     public void stow() {
-        setPivotGoal(stowPosition);
+        setPivotGoal(Constants.Intake.STOW_POSITION_ROT);
     }
 
     public void setPivotGoal(double positionRot) {

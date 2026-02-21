@@ -158,9 +158,13 @@ public final class Constants {
                 kMaxAngularSpeedRadiansPerSecond, kMaxAngularSpeedRadiansPerSecondSquared);
     }
 
-     public static final class Intake {
+    public static final class Intake {
         public static final int INTAKE_MOTOR_ID_0 = 10;
         public static final int INTAKE_MOTOR_ID_1 = 11;
+        /** Intake stowed pivot position in rotations. */
+        public static final double STOW_POSITION_ROT = 0.0; // TODO tune
+        /** Intake deployed pivot position in rotations. */
+        public static final double DEPLOY_POSITION_ROT = 1.0; // TODO tune
         public static final double INTAKE_kP = 0.1; //TODO TUNE
         public static final double INTAKE_kI = 0.01; //TODO TUNE
         public static final double INTAKE_kD = 0.0; //TODO TUNE
