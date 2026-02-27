@@ -1,0 +1,235 @@
+package frc.robot;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+
+import edu.wpi.first.math.MathUtil;
+import edu.wpi.first.math.geometry.Pose2d;
+import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.math.geometry.Translation2d;
+import edu.wpi.first.math.kinematics.ChassisSpeeds;
+import edu.wpi.first.math.util.Units;
+import edu.wpi.first.wpilibj.Timer;
+import frc.robot.util.ShotModel;
+import org.littletonrobotics.junction.Logger;
+
+/**
+ * Shared, read-only robot state holder. Drive and vision own writes, while the Supervisor and
+ * mechanisms read values to make coordinated decisions.
+ */
+public class RobotState {
+    public enum ShuttleOverride { AUTO, FORCE_HUB, FORCE_SHUTTLE }
+
+    private static final double TURRET_MIN_RAD = 0.0;
+    private static final double TURRET_MAX_RAD = Units.degreesToRadians(270.0);
+    private static final double TURRET_MARGIN_RAD = Units.degreesToRadians(2.0);
+
+    private final ShotModel shotModel = new ShotModel(Constants.ShotParameters.SHOT_LOOKUP);
+    // Tracks last computed turret field set yaw for visualization
+    private double lastTurretFieldSetRad = 0.0;
+
+    private final Deque<TimedState> history = new ArrayDeque<>();
+
+    private Pose2d latestPose = new Pose2d();
+    private ChassisSpeeds fieldRelativeVelocity = new ChassisSpeeds();
+    private ShuttleOverride shuttleOverride = ShuttleOverride.AUTO;
+    private Translation2d activeTarget = Constants.FieldZones.DEFAULT_HUB_TARGET;
+
+    private static class TimedState {
+        final double timestamp;
+        final Pose2d pose;
+        final ChassisSpeeds velocity;
+
+        TimedState(double timestamp, Pose2d pose, ChassisSpeeds velocity) {
+            this.timestamp = timestamp;
+            this.pose = pose;
+            this.velocity = velocity;
+        }
+    }
+
+    public RobotState() {}
+
+    public void updateFromDrive(Pose2d pose, ChassisSpeeds chassisSpeeds) {
+        latestPose = pose;
+        fieldRelativeVelocity = chassisSpeeds;
+
+        double now = Timer.getFPGATimestamp();
+        history.addLast(new TimedState(now, pose, chassisSpeeds));
+        // Keep ~1s of history for latency compensation
+        while (!history.isEmpty() && now - history.peekFirst().timestamp > 1.0) {
+            history.removeFirst();
+        }
+
+        updateTargetForPose(pose);
+
+        ShotModel.ShotSetpoint shot = shotModel.calculate(latestPose, fieldRelativeVelocity, activeTarget);
+        Logger.recordOutput("ShotModel/TurretYawDeg", shot.turretYaw().getDegrees());
+        Logger.recordOutput("ShotModel/HoodDeg", shot.hoodDegrees());
+        Logger.recordOutput("ShotModel/FlywheelRPM", shot.flywheelRpm());
+        Logger.recordOutput("ShotModel/RangeMeters", shot.rangeMeters());
+
+        // Ghost line visualization: target vector and turret setpoint vector in field frame
+        double ghostLength = 2.0; // meters
+        double targetYawRad = Math.atan2(
+                activeTarget.getY() - latestPose.getY(),
+                activeTarget.getX() - latestPose.getX());
+
+        double turretSetFieldRad = lastTurretFieldSetRad;
+
+        Translation2d targetLineEnd = latestPose.getTranslation().plus(
+                new Translation2d(ghostLength, new Rotation2d(targetYawRad)));
+        Translation2d turretLineEnd = latestPose.getTranslation().plus(
+                new Translation2d(ghostLength, new Rotation2d(turretSetFieldRad)));
+
+        Logger.recordOutput("Debug/GhostPose",
+                new Pose2d[] {
+                        latestPose,
+                        new Pose2d(targetLineEnd, new Rotation2d(targetYawRad)),
+                        new Pose2d(turretLineEnd, new Rotation2d(turretSetFieldRad))
+                });
+        Logger.recordOutput("Debug/GhostAngles",
+                new double[] {targetYawRad, turretSetFieldRad});
+    }
+
+    private void updateTargetForPose(Pose2d pose) {
+        if (shuttleOverride == ShuttleOverride.FORCE_HUB) {
+            activeTarget = Constants.FieldZones.DEFAULT_HUB_TARGET;
+            return;
+        }
+        if (shuttleOverride == ShuttleOverride.FORCE_SHUTTLE) {
+            activeTarget = Constants.FieldZones.SHUTTLE_TARGET;
+            return;
+        }
+
+        if (pose.getX() > Constants.FieldZones.NEUTRAL_ZONE_MAX_X_METERS) {
+            activeTarget = Constants.FieldZones.DEFAULT_HUB_TARGET;
+        } else {
+            activeTarget = Constants.FieldZones.SHUTTLE_TARGET;
+        }
+    }
+
+    public Pose2d getLatestPose() {
+        return latestPose;
+    }
+
+    public Translation2d getActiveTarget() {
+        return activeTarget;
+    }
+
+    public ShotModel.ShotSetpoint getShotSetpoint() {
+        return shotModel.calculate(latestPose, fieldRelativeVelocity, activeTarget);
+    }
+
+    /**
+     * Turret-relative yaw setpoint (robot frame), derived from field yaw, chassis heading, and the
+     * configured offset. Accepts the current turret angle to pick the nearest feasible solution in
+     * the 0..270 deg mechanical window.
+     */
+    public Rotation2d getTurretRobotRelativeSetpoint(Rotation2d robotHeading, double turretCurrentRad) {
+        double offsetRad = Math.toRadians(Constants.ShotParameters.TURRET_SETPOINT_OFFSET_DEG);
+        double min = TURRET_MIN_RAD + TURRET_MARGIN_RAD;
+        double max = TURRET_MAX_RAD - TURRET_MARGIN_RAD;
+
+        double goalFieldRad = getShotSetpoint().turretYaw().getRadians();
+        double robotHeadingRad = robotHeading.getRadians() * Constants.ShotParameters.TURRET_HEADING_SIGN;
+
+        // 1) Desired short angle in robot frame
+        double turretRobotShort = wrap(goalFieldRad - robotHeadingRad + offsetRad);
+
+        // 2) Clamp in robot frame on single-turn [0, 2pi)
+        double s = singleTurn(turretRobotShort);
+        double sClamped = MathUtil.clamp(s, min, max);
+        boolean wasClamped = sClamped != s;
+
+        // 3) Back to wrapped short angle
+        double turretRobotClamped = wrap(sClamped);
+
+        // 4) Nearest continuous setpoint to current measurement
+        double measWrapped = wrap(singleTurn(turretCurrentRad));
+        double turretSet = turretCurrentRad + wrap(turretRobotClamped - measWrapped);
+
+        // Field-equivalent yaw of the commanded setpoint (for visualization/logging)
+        double turretSetFieldRad = wrap(turretRobotClamped - offsetRad + robotHeadingRad);
+        lastTurretFieldSetRad = turretSetFieldRad;
+
+        Logger.recordOutput("Turret/GoalFieldRad", goalFieldRad);
+        Logger.recordOutput("Turret/RobotHeadingRad", robotHeadingRad);
+        Logger.recordOutput("Turret/RobotShort", turretRobotShort);
+        Logger.recordOutput("Turret/Single", s);
+        Logger.recordOutput("Turret/SingleClamped", sClamped);
+        Logger.recordOutput("Turret/RobotClamped", turretRobotClamped);
+        Logger.recordOutput("Turret/MeasContinuous", turretCurrentRad);
+        Logger.recordOutput("Turret/MeasWrapped", measWrapped);
+        Logger.recordOutput("Turret/SetContinuous", turretSet);
+        Logger.recordOutput("Turret/WasClamped", wasClamped);
+        Logger.recordOutput("Turret/SetFieldRad", turretSetFieldRad);
+        Logger.recordOutput("Turret/DebugArray",
+                new double[] {
+                        goalFieldRad,
+                        robotHeadingRad,
+                        turretRobotShort,
+                        s,
+                        sClamped,
+                        turretRobotClamped,
+                        turretCurrentRad,
+                        measWrapped,
+                        turretSet,
+                        turretSetFieldRad,
+                        wasClamped ? 1.0 : 0.0
+                });
+
+        return Rotation2d.fromRadians(turretSet);
+    }
+
+    private static double wrap(double angle) {
+        return MathUtil.angleModulus(angle);
+    }
+
+    private static double singleTurn(double angle) {
+        return MathUtil.inputModulus(angle, 0.0, 2.0 * Math.PI);
+    }
+
+    public double getDistanceToTarget() {
+        return activeTarget.getDistance(latestPose.getTranslation());
+    }
+
+    public ChassisSpeeds getFieldRelativeVelocity() {
+        return fieldRelativeVelocity;
+    }
+
+    public Rotation2d getCompensatedTurretAngle() {
+        return getShotSetpoint().turretYaw();
+    }
+
+    public double getHoodAngleDeg() {
+        return getShotSetpoint().hoodDegrees();
+    }
+
+    public double getShooterRPM() {
+        return getShotSetpoint().flywheelRpm();
+    }
+
+    public boolean isInScoringRange() {
+        return getDistanceToTarget() <= Constants.ShotParameters.MAX_RANGE_METERS;
+    }
+
+    public boolean isInNeutralZone() {
+        return latestPose.getX() <= Constants.FieldZones.NEUTRAL_ZONE_MAX_X_METERS;
+    }
+
+    public void cycleShuttleOverride() {
+        switch (shuttleOverride) {
+            case AUTO -> shuttleOverride = ShuttleOverride.FORCE_HUB;
+            case FORCE_HUB -> shuttleOverride = ShuttleOverride.FORCE_SHUTTLE;
+            case FORCE_SHUTTLE -> shuttleOverride = ShuttleOverride.AUTO;
+        }
+    }
+
+    public ShuttleOverride getShuttleOverride() {
+        return shuttleOverride;
+    }
+
+    public void setShuttleOverride(ShuttleOverride override) {
+        shuttleOverride = override;
+    }
+}

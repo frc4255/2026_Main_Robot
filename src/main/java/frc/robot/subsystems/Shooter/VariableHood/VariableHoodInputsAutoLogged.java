@@ -1,0 +1,24 @@
+package frc.robot.subsystems.Shooter.VariableHood;
+
+import org.littletonrobotics.junction.LogTable;
+import org.littletonrobotics.junction.inputs.LoggableInputs;
+
+public class VariableHoodInputsAutoLogged extends VariableHoodIO.VariableHoodInputs implements LoggableInputs {
+    @Override
+    public void toLog(LogTable table) {
+        table.put("positionRad", positionRad);
+        table.put("velocityRadPerSec", velocityRadPerSec);
+        table.put("accelerationRadPerSecSq", accelerationRadPerSecSq);
+        table.put("appliedVolts", appliedVolts);
+        table.put("currentAmps", currentAmps);
+    }
+
+    @Override
+    public void fromLog(LogTable table) {
+        positionRad = table.get("positionRad", positionRad);
+        velocityRadPerSec = table.get("velocityRadPerSec", velocityRadPerSec);
+        accelerationRadPerSecSq = table.get("accelerationRadPerSecSq", accelerationRadPerSecSq);
+        appliedVolts = table.get("appliedVolts", appliedVolts);
+        currentAmps = table.get("currentAmps", currentAmps);
+    }
+}
