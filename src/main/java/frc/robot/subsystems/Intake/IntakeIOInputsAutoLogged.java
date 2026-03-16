@@ -6,10 +6,10 @@ import org.littletonrobotics.junction.inputs.LoggableInputs;
 public class IntakeIOInputsAutoLogged extends IntakeIO.IntakeInputs implements LoggableInputs {
     @Override
     public void toLog(LogTable table) {
-        table.put("pivotPositionRot", pivotPositionRot);
-        table.put("pivotVelocityRotPerSec", pivotVelocityRotPerSec);
-        table.put("pivotAppliedVolts", pivotAppliedVolts);
-        table.put("pivotCurrentAmps", pivotCurrentAmps);
+        table.put("extensionPositionMeters", extensionPositionMeters);
+        table.put("extensionVelocityMetersPerSec", extensionVelocityMetersPerSec);
+        table.put("extensionAppliedVolts", extensionAppliedVolts);
+        table.put("extensionCurrentAmps", extensionCurrentAmps);
         table.put("rollerVelocityRotPerSec", rollerVelocityRotPerSec);
         table.put("rollerAppliedVolts", rollerAppliedVolts);
         table.put("rollerCurrentAmps", rollerCurrentAmps);
@@ -17,10 +17,10 @@ public class IntakeIOInputsAutoLogged extends IntakeIO.IntakeInputs implements L
 
     @Override
     public void fromLog(LogTable table) {
-        pivotPositionRot = table.get("pivotPositionRot", pivotPositionRot);
-        pivotVelocityRotPerSec = table.get("pivotVelocityRotPerSec", pivotVelocityRotPerSec);
-        pivotAppliedVolts = table.get("pivotAppliedVolts", pivotAppliedVolts);
-        pivotCurrentAmps = table.get("pivotCurrentAmps", pivotCurrentAmps);
+        extensionPositionMeters = table.get("extensionPositionMeters", extensionPositionMeters);
+        extensionVelocityMetersPerSec = table.get("extensionVelocityMetersPerSec", extensionVelocityMetersPerSec);
+        extensionAppliedVolts = table.get("extensionAppliedVolts", extensionAppliedVolts);
+        extensionCurrentAmps = table.get("extensionCurrentAmps", extensionCurrentAmps);
         rollerVelocityRotPerSec = table.get("rollerVelocityRotPerSec", rollerVelocityRotPerSec);
         rollerAppliedVolts = table.get("rollerAppliedVolts", rollerAppliedVolts);
         rollerCurrentAmps = table.get("rollerCurrentAmps", rollerCurrentAmps);

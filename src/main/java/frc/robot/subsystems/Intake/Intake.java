@@ -1,23 +1,24 @@
 package frc.robot.subsystems.Intake;
 
 import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.controller.ArmFeedforward;
 import edu.wpi.first.math.controller.ProfiledPIDController;
+import edu.wpi.first.math.controller.SimpleMotorFeedforward;
 import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.wpilibj.RobotBase;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import edu.wpi.first.wpilibj.Timer;
+import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants;
+import frc.robot.TestModeUtil;
 import org.littletonrobotics.junction.Logger;
 
 public class Intake extends SubsystemBase {
     private final IntakeIO io;
     private final IntakeIOInputsAutoLogged inputs = new IntakeIOInputsAutoLogged();
 
-    private final ProfiledPIDController pivotPID;
-    private final ArmFeedforward pivotFF;
+    private final ProfiledPIDController extensionPID;
+    private final SimpleMotorFeedforward extensionFF;
 
-    private double pivotGoalRot;
+    private double extensionGoalMeters;
     private double agitateStartTime = Timer.getFPGATimestamp();
 
     public Intake() {
@@ -27,23 +28,27 @@ public class Intake extends SubsystemBase {
     public Intake(IntakeIO io) {
         this.io = io;
 
-        pivotPID = new ProfiledPIDController(
-                Constants.Intake.INTAKE_kP,
-                Constants.Intake.INTAKE_kI,
-                Constants.Intake.INTAKE_kD,
+        extensionPID = new ProfiledPIDController(
+                Constants.Intake.EXTENSION_kP,
+                Constants.Intake.EXTENSION_kI,
+                Constants.Intake.EXTENSION_kD,
                 new TrapezoidProfile.Constraints(
-                        Constants.Intake.INTAKE_MAX_VELOCITY,
-                        Constants.Intake.INTAKE_MAX_ACCELERATION));
-        pivotPID.setTolerance(Constants.Intake.POSITION_TOLERANCE);
+                        Constants.Intake.EXTENSION_MAX_VELOCITY_METERS_PER_SEC,
+                        Constants.Intake.EXTENSION_MAX_ACCELERATION_METERS_PER_SEC_SQ));
+        extensionPID.setTolerance(Constants.Intake.POSITION_TOLERANCE_METERS);
 
-        pivotFF = new ArmFeedforward(
-                Constants.Intake.INTAKE_kS,
-                Constants.Intake.INTAKE_kV,
-                Constants.Intake.INTAKE_kA,
-                Constants.Intake.INTAKE_kG);
+        extensionFF = new SimpleMotorFeedforward(
+                Constants.Intake.EXTENSION_kS,
+                Constants.Intake.EXTENSION_kV,
+                Constants.Intake.EXTENSION_kA);
 
-        pivotGoalRot = inputs.pivotPositionRot;
-        pivotPID.reset(pivotGoalRot);
+        io.updateInputs(inputs);
+        extensionGoalMeters = inputs.extensionPositionMeters;
+        extensionPID.reset(extensionGoalMeters);
+    }
+
+    public void setExtensionPosition(double request){
+        io.resetExtensionPositionMeters(request);
     }
 
     public void intakeFuel() {
@@ -58,8 +63,12 @@ public class Intake extends SubsystemBase {
         io.stopRoller();
     }
 
+    public void stopExtension() {
+        io.stopExtension();
+    }
+
     public void deploy() {
-        setPivotGoal(Constants.Intake.DEPLOY_POSITION_ROT);
+        setExtensionGoal(Constants.Intake.DEPLOY_POSITION_METERS);
     }
 
     public void extendFull() {
@@ -67,7 +76,7 @@ public class Intake extends SubsystemBase {
     }
 
     public void stow() {
-        setPivotGoal(Constants.Intake.STOW_POSITION_ROT);
+        setExtensionGoal(Constants.Intake.STOW_POSITION_METERS);
     }
 
     public void retract() {
@@ -75,56 +84,72 @@ public class Intake extends SubsystemBase {
     }
 
     public boolean isExtended() {
-        return getPivotPosition() >= Constants.Intake.DEPLOY_POSITION_ROT - Constants.Intake.POSITION_TOLERANCE;
+        return getExtensionMeters() >= Constants.Intake.DEPLOY_POSITION_METERS
+                - Constants.Intake.POSITION_TOLERANCE_METERS;
     }
 
-    public void setPivotGoal(double positionRot) {
-        pivotGoalRot = positionRot;
-        pivotPID.setGoal(positionRot);
+    public void setExtensionGoal(double positionMeters) {
+        extensionGoalMeters = positionMeters;
+        extensionPID.setGoal(positionMeters);
     }
 
-    public boolean atPivotGoal() {
-        return pivotPID.atGoal();
+    public void resetExtensionPositionMeters(double positionMeters) {
+        extensionGoalMeters = positionMeters;
+        extensionPID.reset(positionMeters);
+        extensionPID.setGoal(positionMeters);
+        io.resetExtensionPositionMeters(positionMeters);
     }
 
-    public double getPivotPosition() {
-        return inputs.pivotPositionRot;
+    public void zeroExtensionPosition() {
+        resetExtensionPositionMeters(0.0);
+    }
+
+    public boolean atExtensionGoal() {
+        return extensionPID.atGoal();
+    }
+
+    public double getExtensionMeters() {
+        return inputs.extensionPositionMeters;
     }
 
     public double getRollerCurrent() {
         return inputs.rollerCurrentAmps;
     }
 
-    public double getPivotCurrent() {
-        return inputs.pivotCurrentAmps;
+    public double getExtensionCurrent() {
+        return inputs.extensionCurrentAmps;
     }
 
     /** Oscillate the intake to agitate balls while feeding the shooter. */
     public void agitate() {
         double elapsed = Timer.getFPGATimestamp() - agitateStartTime;
         double offset = Math.sin((2 * Math.PI / Constants.Intake.AGITATE_PERIOD_SEC) * elapsed)
-                * Constants.Intake.AGITATE_AMPLITUDE_ROT;
-        setPivotGoal(Constants.Intake.DEPLOY_POSITION_ROT + offset);
+                * Constants.Intake.AGITATE_AMPLITUDE_METERS;
+        setExtensionGoal(Constants.Intake.DEPLOY_POSITION_METERS + offset);
         intakeFuel();
     }
 
     @Override
     public void periodic() {
+        if (TestModeUtil.isRealTest()) {
+            stopExtension();
+            stopRoller();
+            return;
+        }
+
         io.updateInputs(inputs);
         Logger.processInputs("Intake", inputs);
 
-        double pidOutput = pivotPID.calculate(getPivotPosition());
-        double ffOutput = pivotFF.calculate(
-                pivotPID.getSetpoint().position,
-                pivotPID.getSetpoint().velocity);
+        double pidOutput = extensionPID.calculate(getExtensionMeters());
+        double ffOutput = extensionFF.calculate(extensionPID.getSetpoint().velocity);
 
         double volts = MathUtil.clamp(pidOutput + ffOutput, -12.0, 12.0);
-        io.setPivotVoltage(volts);
+        io.setExtensionVoltage(volts);
 
-        Logger.recordOutput("Intake/PivotPosition", getPivotPosition());
-        Logger.recordOutput("Intake/PivotGoal", pivotGoalRot);
-        Logger.recordOutput("Intake/PivotOutputVolts", volts);
+        Logger.recordOutput("Intake/ExtensionPositionMeters", getExtensionMeters());
+        Logger.recordOutput("Intake/ExtensionGoalMeters", extensionGoalMeters);
+        Logger.recordOutput("Intake/ExtensionOutputVolts", volts);
         Logger.recordOutput("Intake/RollerCurrent", getRollerCurrent());
-        Logger.recordOutput("Intake/PivotCurrent", getPivotCurrent());
+        Logger.recordOutput("Intake/ExtensionCurrentAmps", getExtensionCurrent());
     }
 }

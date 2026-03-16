@@ -5,6 +5,7 @@ import com.ctre.phoenix6.CANBus;
 public class ShooterConstants {
 
     public static final CANBus CANBUS = CANBus.roboRIO();
+    // Keep placeholder IDs unique from drivetrain IDs to avoid CAN collisions while tuning.
     
     public class FlyWheel {
         public static final double FLYWHEEL_kP = 0.0; //TODO tune this 
@@ -13,13 +14,13 @@ public class ShooterConstants {
         public static final double FLYWHEEL_FEEDFORWARD_kS = 0.0; //TODO tune this
         public static final double FLYWHEEL_FEEDFORWARD_kA = 0.0; //TODO tune this
 
-        public static final int FLYWHEEL_MOTOR_ID = 0; //TODO set this later
+        public static final int FLYWHEEL_MOTOR_ID = 30; //TODO set this to real CAN ID
     }
 
     public class Pivot {
-        public static final int PIVOT_MOTOR_ID = 0; //TODO set this
+        public static final int PIVOT_MOTOR_ID = 31; //TODO set this to real CAN ID
 
-        public static final int ENCODER_ID_0 = 0; //TODO set this 
+        public static final int ENCODER_ID_0 = 32; //TODO set this to real CAN ID
 
         // Encoder rotations per full turret rotation. Update once gear ratios are finalized.
         public static final double ENCODER0_GEAR_RATIO = 1.0;
@@ -44,7 +45,7 @@ public class ShooterConstants {
     }
 
     public class VariableHood {
-        public static final int VARIABLE_HOOD_MOTOR_ID = 0;
+        public static final int VARIABLE_HOOD_MOTOR_ID = 33; //TODO set this to real CAN ID
 
         // PID/FF gains for hood angle (radians). TODO: tune these.
         public static final double VARIABLE_HOOD_kP = 0.0;

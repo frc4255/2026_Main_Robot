@@ -28,21 +28,23 @@ public final class Constants {
 
     public static final class Swerve {
 
-        public static final CANBus SwerveCANBus = new CANBus("Swerve");
+        public static final CANBus SwerveCANBus = CANBUS;
 
-        public static final int pigeonID = 1;
+        public static final int pigeonID = 0;
+        /** If your gyro reports CW-positive, set this to false to flip to WPILib's CCW-positive convention. */
+        public static final boolean GYRO_CCW_POSITIVE = true;
 
-        public static final COTSTalonFXSwerveConstants chosenModule =  //TODO: This must be tuned to specific robot
-        COTSTalonFXSwerveConstants.SDS.MK5n.KrakenX60X44(COTSTalonFXSwerveConstants.SDS.MK5n.driveRatios.L2);
+        public static final COTSTalonFXSwerveConstants chosenModule =
+                COTSTalonFXSwerveConstants.SDS.MK5n.KrakenX60X44(COTSTalonFXSwerveConstants.SDS.MK5n.driveRatios.L2);
 
         /* Drivetrain Constants */
-        public static final double trackWidth = Units.inchesToMeters(21.73); //TODO: This must be tuned to specific robot
-        public static final double wheelBase = Units.inchesToMeters(21.73); //TODO: This must be tuned to specific robot
+        public static final double trackWidth = Units.inchesToMeters(21.0 + 11.0 / 16.0);
+        public static final double wheelBase = 0.55;
         public static final double wheelCircumference = chosenModule.wheelCircumference;
 
         /* Swerve Kinematics 
          * No need to ever change this unless you are not doing a traditional rectangular/square 4 module swerve */
-         public static final SwerveDriveKinematics swerveKinematics = new SwerveDriveKinematics(
+        public static final SwerveDriveKinematics swerveKinematics = new SwerveDriveKinematics(
             new Translation2d(wheelBase / 2.0, trackWidth / 2.0),
             new Translation2d(wheelBase / 2.0, -trackWidth / 2.0),
             new Translation2d(-wheelBase / 2.0, trackWidth / 2.0),
@@ -54,7 +56,15 @@ public final class Constants {
 
         /* Motor Inverts */
         public static final InvertedValue angleMotorInvert = chosenModule.angleMotorInvert;
+        public static final InvertedValue oppositeAngleMotorInvert =
+                angleMotorInvert == InvertedValue.Clockwise_Positive
+                        ? InvertedValue.CounterClockwise_Positive
+                        : InvertedValue.Clockwise_Positive;
         public static final InvertedValue driveMotorInvert = chosenModule.driveMotorInvert;
+        public static final InvertedValue oppositeDriveMotorInvert =
+                driveMotorInvert == InvertedValue.Clockwise_Positive
+                        ? InvertedValue.CounterClockwise_Positive
+                        : InvertedValue.Clockwise_Positive;
 
         /* Angle Encoder Invert */
         public static final SensorDirectionValue cancoderInvert = chosenModule.cancoderInvert;
@@ -81,7 +91,7 @@ public final class Constants {
         public static final double angleKD = chosenModule.angleKD;
 
         /* Drive Motor PID Values */
-        public static final double driveKP = 0.12; //TODO: This must be tuned to specific robot
+        public static final double driveKP = 1; //TODO: This must be tuned to specific robot
         public static final double driveKI = 0.0;
         public static final double driveKD = 0.0;
         public static final double driveKF = 0.0;
@@ -93,9 +103,11 @@ public final class Constants {
 
         /* Swerve Profiling Values */
         /** Meters per Second */
-        public static final double maxSpeed = 4.5; //TODO: This must be tuned to specific robot
+        public static final double maxSpeed = 5.0;
         /** Radians per Second */
-        public static final double maxAngularVelocity = 10.0; //TODO: This must be tuned to specific robot
+        public static final double maxAngularVelocity = 11.5;
+        /** Driver translation frame offset in degrees. Zero keeps joystick-forward aligned with robot-forward. */
+        public static final double driverForwardOffsetDeg = 0.0;
 
         /* Neutral Modes */
         public static final NeutralModeValue angleNeutralMode = NeutralModeValue.Coast;
@@ -103,43 +115,75 @@ public final class Constants {
 
         /* Module Specific Constants */
         /* Front Left Module - Module 0 */
-        public static final class Mod0 { //TODO: This must be tuned to specific robot
-            public static final int driveMotorID = 1;
-            public static final int angleMotorID = 2;
-            public static final int canCoderID = 1;
-            public static final Rotation2d angleOffset = Rotation2d.fromDegrees(0.0);
+        public static final class Mod0 {
+            public static final int driveMotorID = 0;
+            public static final int angleMotorID = 1;
+            public static final int canCoderID = 0;
+            public static final boolean driveMotorInverted = false;
+            public static final boolean angleMotorInverted = true;
+            public static final Rotation2d angleOffset = Rotation2d.fromRotations(-0.495361  );
             public static final SwerveModuleConstants constants = 
-                new SwerveModuleConstants(driveMotorID, angleMotorID, canCoderID, angleOffset);
+                new SwerveModuleConstants(
+                        driveMotorID,
+                        angleMotorID,
+                        canCoderID,
+                        angleOffset,
+                        driveMotorInverted,
+                        angleMotorInverted);
         }
 
         /* Front Right Module - Module 1 */
-        public static final class Mod1 { //TODO: This must be tuned to specific robot
-            public static final int driveMotorID = 3;
-            public static final int angleMotorID = 4;
-            public static final int canCoderID = 2;
-            public static final Rotation2d angleOffset = Rotation2d.fromDegrees(0.0);
+        public static final class Mod1 {
+            public static final int driveMotorID = 2;
+            public static final int angleMotorID = 3;
+            public static final int canCoderID = 1;
+            public static final boolean driveMotorInverted = false;
+            public static final boolean angleMotorInverted = true;
+            public static final Rotation2d angleOffset = Rotation2d.fromRotations(0.202881  );
             public static final SwerveModuleConstants constants = 
-                new SwerveModuleConstants(driveMotorID, angleMotorID, canCoderID, angleOffset);
+                new SwerveModuleConstants(
+                        driveMotorID,
+                        angleMotorID,
+                        canCoderID,
+                        angleOffset,
+                        driveMotorInverted,
+                        angleMotorInverted);
         }
         
         /* Back Left Module - Module 2 */
-        public static final class Mod2 { //TODO: This must be tuned to specific robot
-            public static final int driveMotorID = 5;
-            public static final int angleMotorID = 6;
-            public static final int canCoderID = 3;
-            public static final Rotation2d angleOffset = Rotation2d.fromDegrees(0.0);
+        public static final class Mod2 {
+            public static final int driveMotorID = 4;
+            public static final int angleMotorID = 5;
+            public static final int canCoderID = 2;
+            public static final boolean driveMotorInverted = false;
+            public static final boolean angleMotorInverted = true;
+            public static final Rotation2d angleOffset = Rotation2d.fromRotations(-0.366699);
             public static final SwerveModuleConstants constants = 
-                new SwerveModuleConstants(driveMotorID, angleMotorID, canCoderID, angleOffset);
+                new SwerveModuleConstants(
+                        driveMotorID,
+                        angleMotorID,
+                        canCoderID,
+                        angleOffset,
+                        driveMotorInverted,
+                        angleMotorInverted);
         }
 
         /* Back Right Module - Module 3 */
-        public static final class Mod3 { //TODO: This must be tuned to specific robot
-            public static final int driveMotorID = 7;
-            public static final int angleMotorID = 8;
-            public static final int canCoderID = 4;
-            public static final Rotation2d angleOffset = Rotation2d.fromDegrees(0.0);
+        public static final class Mod3 {
+            public static final int driveMotorID = 6;
+            public static final int angleMotorID = 7;
+            public static final int canCoderID = 3;
+            public static final boolean driveMotorInverted = false;
+            public static final boolean angleMotorInverted = true;
+            public static final Rotation2d angleOffset = Rotation2d.fromRotations(0.081787 );
             public static final SwerveModuleConstants constants = 
-                new SwerveModuleConstants(driveMotorID, angleMotorID, canCoderID, angleOffset);
+                new SwerveModuleConstants(
+                        driveMotorID,
+                        angleMotorID,
+                        canCoderID,
+                        angleOffset,
+                        driveMotorInverted,
+                        angleMotorInverted);
         }
     }
 
@@ -162,24 +206,32 @@ public final class Constants {
     public static final class Intake {
         public static final int INTAKE_MOTOR_ID_0 = 10;
         public static final int INTAKE_MOTOR_ID_1 = 11;
-        /** Intake stowed pivot position in rotations. */
-        public static final double STOW_POSITION_ROT = 0.0; // TODO tune
-        /** Intake deployed pivot position in rotations. */
-        public static final double DEPLOY_POSITION_ROT = 1.0; // TODO tune
-        public static final double INTAKE_kP = 0.1; //TODO TUNE
-        public static final double INTAKE_kI = 0.01; //TODO TUNE
-        public static final double INTAKE_kD = 0.0; //TODO TUNE
-        public static final double INTAKE_SPEED = 1; //TODO TUNE
-        public static final double INTAKE_kS = 0.1; //TODO TUNE
-        public static final double INTAKE_kV = 0.01; //TODO TUNE
-        public static final double INTAKE_kA = 0.0; //TODO TUNE
-        public static final double INTAKE_kG = 9.81;
-        public static final double INTAKE_MAX_VELOCITY = 100; //TODO TUNE
-        public static final double INTAKE_MAX_ACCELERATION = 20; //TODO TUNE
-        public static final double POSITION_TOLERANCE = 10; //TODO TUNE
-        public static final double AGITATE_AMPLITUDE_ROT = 0.1;
+        /** Intake stowed rack position in meters. */
+        public static final double STOW_POSITION_METERS = 0.0; // TODO tune
+        /** Intake deployed rack position in meters. */
+        public static final double DEPLOY_POSITION_METERS = Units.inchesToMeters(18); // TODO tune
+        /** Pinion pitch diameter used to convert motor rotations into rack travel. */
+        public static final double PINION_PITCH_DIAMETER_METERS = Units.inchesToMeters(1.0); // TODO tune
+        /** Pinion rotations produced by one motor rotation. */
+        public static final double PINION_ROTATIONS_PER_MOTOR_ROTATION = 0.6250; // TODO tune
+        /** Linear rack travel for one motor rotation. */
+        public static final double RACK_METERS_PER_MOTOR_ROTATION =
+                (Math.PI * PINION_PITCH_DIAMETER_METERS) * PINION_ROTATIONS_PER_MOTOR_ROTATION;
+        public static final double EXTENSION_kP = 1 / RACK_METERS_PER_MOTOR_ROTATION; // TODO tune
+        public static final double EXTENSION_kI = 0.01 / RACK_METERS_PER_MOTOR_ROTATION; // TODO tune
+        public static final double EXTENSION_kD = 0.0 / RACK_METERS_PER_MOTOR_ROTATION; // TODO tune
+        public static final double INTAKE_SPEED = -1; //TODO TUNE
+        public static final double EXTENSION_kS = 1; //TODO TUNE
+        public static final double EXTENSION_kV = 1 / RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
+        public static final double EXTENSION_kA = 0.0 / RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
+        public static final double EXTENSION_MAX_VELOCITY_METERS_PER_SEC = 5 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
+        public static final double EXTENSION_MAX_ACCELERATION_METERS_PER_SEC_SQ = 3 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
+        public static final double POSITION_TOLERANCE_METERS = .01 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
+        public static final double AGITATE_AMPLITUDE_METERS = 0.5 * RACK_METERS_PER_MOTOR_ROTATION;
         public static final double AGITATE_PERIOD_SEC = 0.75;
         public static final double SPINDEXER_SAFETY_THRESHOLD = 0.2;
+        public static final double HARDSTOP_ZERO_CURRENT_THRESHOLD = 20.0; // Current spike threshold for zeroing
+        public static final double HARDSTOP_ZERO_TIMEOUT_SEC = 1.0; // Timeout while searching for hardstop
 
     }
 
@@ -187,12 +239,22 @@ public final class Constants {
         public static final int SPINDEXER_MOTOR_ID_0 = 21;
         public static final int SPINDEXER_MOTOR_ID_1 = 22;
         public static final double ROLLER_SPEED = 0.5; //TODO TUNE
-        public static final double SPINDEXER_VELOCITY = 0*600.0/2040.0; //TODO TUNE
-        public static final double SPINDEXER_INDEX_POSITION_ROT = 0.0; // indexed safe position
-        public static final double SPINDEXER_MAX_VELOCITY = 15; //TODO TUNE
-        public static final double SPINDEXER_MAX_ACCELERATION = 2; //TODO TUNE
-        public static final double SPINDEXER_VELOCITY_TOLERANCE = 10; //TODO TUNE
-        public static final double SPINDEXER_kP = 0.01; //TODO TUNE
+        private static final double TWO_PI = 2.0 * Math.PI;
+
+        /** Nominal spindexer command velocity in motor rotations per second. */
+        public static final double SPINDEXER_VELOCITY_REV_PER_SEC = 1; //TODO TUNE
+        /** Indexed safe position in motor rotations. */
+        public static final double SPINDEXER_INDEX_POSITION_ROTATIONS = 0.0; // indexed safe position
+        /** Velocity constraint in motor rotations per second. */
+        public static final double SPINDEXER_MAX_VELOCITY_REV_PER_SEC = 15.0; //TODO TUNE
+        /** Acceleration constraint in motor rotations per second squared. */
+        public static final double SPINDEXER_MAX_ACCELERATION_REV_PER_SEC_SQ = 2.0; //TODO TUNE
+        /** Closed-loop velocity tolerance in motor rotations per second. */
+        public static final double SPINDEXER_VELOCITY_TOLERANCE_REV_PER_SEC = 10.0; //TODO TUNE
+        /** Position tolerance in motor rotations. */
+        public static final double SPINDEXER_POSITION_TOLERANCE_ROTATIONS = 10.0; //TODO TUNE
+        /** PID gains use internal rad/s units. */
+        public static final double SPINDEXER_kP = 0.01 / TWO_PI; //TODO TUNE
         public static final double SPINDEXER_kI = 0.0; //TODO TUNE
         public static final double SPINDEXER_kD = 0.0; //TODO TUNE
         public static final double ROLLER_CURRENT_LIMIT = 20; //TODO TUNE
@@ -237,7 +299,7 @@ public final class Constants {
         };
 
         /** Global yaw offset (degrees) applied when converting field yaw to turret frame. */
-        public static final double TURRET_SETPOINT_OFFSET_DEG = -90.0;
+        public static final double TURRET_SETPOINT_OFFSET_DEG = 0;
         /** Heading sign to account for gyro/sign conventions (+1 normal WPILib CCW, -1 to invert). */
         public static final double TURRET_HEADING_SIGN = -1.0;
 
@@ -247,6 +309,11 @@ public final class Constants {
 
     public static final class LEDs {
         public static final int LED_COUNT = 64;
+    }
+
+    public static final class Power {
+        public static final double BROWNOUT_WARNING_VOLTS = 9.5;
+        public static final double BROWNOUT_CRITICAL_VOLTS = 8.5;
     }
 
 }

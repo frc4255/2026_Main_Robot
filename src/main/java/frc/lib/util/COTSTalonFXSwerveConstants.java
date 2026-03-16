@@ -321,7 +321,7 @@ public class COTSTalonFXSwerveConstants {
                 /** (150 / 7) : 1 */
                 double angleGearRatio = ((287.0 / 11.0) / 1.0);
         
-                double angleKP = 1.0; //TODO retune 
+                double angleKP = 100.0; //TODO retune 
                 double angleKI = 0.0; //TODO retune 
                 double angleKD = 0.0; //TODO retune 
         

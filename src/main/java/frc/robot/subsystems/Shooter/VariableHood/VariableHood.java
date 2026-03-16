@@ -9,25 +9,22 @@ import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.StateManager.RobotStateMachine;
+import frc.robot.TestModeUtil;
+import frc.robot.sim.SimConstants;
 import frc.robot.subsystems.Shooter.ShooterConstants;
 import org.littletonrobotics.junction.Logger;
 
 /**
- * Variable hood subsystem modeled after the Flywheel structure: PID +
-+ * feedforward control on hood angle in radians, with sim/real IO abstraction.
+ * Variable hood subsystem modeled after the Flywheel structure: PID + feedforward control on hood
+ * angle in radians, with sim/real IO abstraction.
  */
 public class VariableHood extends SubsystemBase {
     private final VariableHoodIO io;
     private final VariableHoodInputsAutoLogged inputs = new VariableHoodInputsAutoLogged();
 
     // PID/FF use radians, so no unit conversion helpers needed
-    private final PIDController pid =
-            new PIDController(ShooterConstants.VariableHood.VARIABLE_HOOD_kP, 0.0, 0.0);
-    private final SimpleMotorFeedforward ff =
-            new SimpleMotorFeedforward(
-                    ShooterConstants.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kS,
-                    ShooterConstants.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kV,
-                    ShooterConstants.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kA);
+    private final PIDController pid;
+    private final SimpleMotorFeedforward ff;
 
     private final Supplier<RobotStateMachine> stateMachineSupplier;
     private final Supplier<Pose2d> poseSupplier;
@@ -44,10 +41,29 @@ public class VariableHood extends SubsystemBase {
         this.io = io;
         this.stateMachineSupplier = stateMachineSupplier;
         this.poseSupplier = poseSupplier;
+
+        boolean isReal = RobotBase.isReal();
+        double kP = isReal
+                ? ShooterConstants.VariableHood.VARIABLE_HOOD_kP
+                : SimConstants.Tuning.VariableHood.VARIABLE_HOOD_kP;
+        double kD = isReal ? 0.0 : SimConstants.Tuning.VariableHood.VARIABLE_HOOD_kD;
+
+        pid = new PIDController(kP, 0.0, kD);
+        ff = new SimpleMotorFeedforward(
+                isReal
+                        ? ShooterConstants.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kS
+                        : SimConstants.Tuning.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kS,
+                isReal
+                        ? ShooterConstants.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kV
+                        : SimConstants.Tuning.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kV,
+                isReal
+                        ? ShooterConstants.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kA
+                        : SimConstants.Tuning.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kA);
+
         pid.setTolerance(Math.toRadians(1.0)); // TODO: tune tolerance (radians)
 
         // Provide a simulation fallback so the hood follows commands in sim with untuned gains.
-        if (RobotBase.isSimulation() && Math.abs(ShooterConstants.VariableHood.VARIABLE_HOOD_kP) < 1e-6) {
+        if (RobotBase.isSimulation() && Math.abs(kP) < 1e-6 && Math.abs(kD) < 1e-6) {
             pid.setPID(4.0, 0.0, 0.2);
         }
     }
@@ -81,6 +97,10 @@ public class VariableHood extends SubsystemBase {
         return inputs.positionRad;
     }
 
+    public void stop() {
+        io.stop();
+    }
+
     private void updateInputs() {
         io.updateInputs(inputs);
         Logger.processInputs("VariableHood", inputs);
@@ -99,6 +119,11 @@ public class VariableHood extends SubsystemBase {
     @Override
     public void periodic() {
         updateInputs();
+
+        if (TestModeUtil.isRealTest()) {
+            stop();
+            return;
+        }
 
         // Placeholder: choose behavior by state machine if needed later
         switch (stateMachineSupplier.get()) {

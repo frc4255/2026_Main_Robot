@@ -8,6 +8,7 @@ import org.littletonrobotics.junction.LoggedRobot;
 import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.NT4Publisher;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
+import frc.robot.logging.PlaintextSimLogReceiver;
 
 import edu.wpi.first.wpilibj.DataLogManager;
 import edu.wpi.first.wpilibj.DriverStation;
@@ -46,6 +47,7 @@ public class Robot extends LoggedRobot{
     } else {
         Logger.addDataReceiver(new NT4Publisher()); // Stream live sim data to AdvantageScope
         Logger.addDataReceiver(new WPILOGWriter("logs/sim")); // Save a log locally during sim
+        Logger.addDataReceiver(new PlaintextSimLogReceiver(java.nio.file.Paths.get("logs", "plaintext-sim", "plaintext-log.txt"))); // Plaintext log for debugging
     }
     
     Logger.start(); // Start logging! No more data receivers, replay sources, or metadata values may be added.

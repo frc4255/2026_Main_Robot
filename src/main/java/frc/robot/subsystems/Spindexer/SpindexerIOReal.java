@@ -4,6 +4,7 @@ import com.ctre.phoenix6.controls.DutyCycleOut;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.NeutralModeValue;
+import edu.wpi.first.math.util.Units;
 import frc.robot.Constants;
 
 public class SpindexerIOReal implements SpindexerIO {
@@ -20,8 +21,9 @@ public class SpindexerIOReal implements SpindexerIO {
 
     @Override
     public void updateInputs(SpindexerInputs inputs) {
-        inputs.spindexerPositionRot = spindexerMotor.getPosition().getValueAsDouble();
-        inputs.spindexerVelocityRotPerSec = spindexerMotor.getVelocity().getValueAsDouble();
+        inputs.spindexerPositionRotations = spindexerMotor.getPosition().getValueAsDouble();
+        inputs.spindexerVelocityRadPerSec =
+                Units.rotationsToRadians(spindexerMotor.getVelocity().getValueAsDouble());
         inputs.spindexerAppliedVolts = spindexerMotor.getMotorVoltage().getValueAsDouble();
         inputs.spindexerCurrentAmps = spindexerMotor.getStatorCurrent().getValueAsDouble();
 

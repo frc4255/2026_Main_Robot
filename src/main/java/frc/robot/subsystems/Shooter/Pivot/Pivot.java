@@ -10,6 +10,8 @@ import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import frc.robot.sim.SimConstants;
+import frc.robot.TestModeUtil;
 import frc.robot.subsystems.Shooter.ShooterConstants;
 import org.littletonrobotics.junction.Logger;
 
@@ -17,20 +19,10 @@ public class Pivot extends SubsystemBase {
     private final PivotIO io;
     private final PivotIOInputsAutoLogged inputs = new PivotIOInputsAutoLogged();
 
-    private final ProfiledPIDController controller =
-            new ProfiledPIDController(
-                    ShooterConstants.Pivot.PIVOT_kP,
-                    ShooterConstants.Pivot.PIVOT_kI,
-                    ShooterConstants.Pivot.PIVOT_kD,
-                    new TrapezoidProfile.Constraints(
-                            ShooterConstants.Pivot.PIVOT_MAX_VELOCITY_RAD_PER_SEC,
-                            ShooterConstants.Pivot.PIVOT_MAX_ACCELERATION_RAD_PER_SEC_SQ));
+    private final ProfiledPIDController controller;
 
-    private final SimpleMotorFeedforward feedforward =
-            new SimpleMotorFeedforward(
-                    ShooterConstants.Pivot.PIVOT_FEEDFORWARD_kS,
-                    ShooterConstants.Pivot.PIVOT_FEEDFORWARD_kV,
-                    ShooterConstants.Pivot.PIVOT_FEEDFORWARD_kA);
+    private final SimpleMotorFeedforward feedforward;
+    private double goalVelocityFeedforwardRadPerSec = 0.0;
 
     @SuppressWarnings("unused")
     private final Supplier<Pose2d> poseSupplier;
@@ -46,11 +38,35 @@ public class Pivot extends SubsystemBase {
         this.io = io;
         this.poseSupplier = poseSupplier;
 
+        boolean isReal = RobotBase.isReal();
+        double kP = isReal ? ShooterConstants.Pivot.PIVOT_kP : SimConstants.Tuning.Pivot.PIVOT_kP;
+        double kI = isReal ? ShooterConstants.Pivot.PIVOT_kI : SimConstants.Tuning.Pivot.PIVOT_kI;
+        double kD = isReal ? ShooterConstants.Pivot.PIVOT_kD : SimConstants.Tuning.Pivot.PIVOT_kD;
+
+        controller = new ProfiledPIDController(
+                kP,
+                kI,
+                kD,
+                new TrapezoidProfile.Constraints(
+                        ShooterConstants.Pivot.PIVOT_MAX_VELOCITY_RAD_PER_SEC,
+                        ShooterConstants.Pivot.PIVOT_MAX_ACCELERATION_RAD_PER_SEC_SQ));
+
+        double kS = isReal
+                ? ShooterConstants.Pivot.PIVOT_FEEDFORWARD_kS
+                : SimConstants.Tuning.Pivot.PIVOT_FEEDFORWARD_kS;
+        double kV = isReal
+                ? ShooterConstants.Pivot.PIVOT_FEEDFORWARD_kV
+                : SimConstants.Tuning.Pivot.PIVOT_FEEDFORWARD_kV;
+        double kA = isReal
+                ? ShooterConstants.Pivot.PIVOT_FEEDFORWARD_kA
+                : SimConstants.Tuning.Pivot.PIVOT_FEEDFORWARD_kA;
+        feedforward = new SimpleMotorFeedforward(kS, kV, kA);
+
         // Provide a simulation fallback so the turret visibly moves even with untuned gains.
         if (RobotBase.isSimulation()
-                && Math.abs(ShooterConstants.Pivot.PIVOT_kP) < 1e-6
-                && Math.abs(ShooterConstants.Pivot.PIVOT_kI) < 1e-6
-                && Math.abs(ShooterConstants.Pivot.PIVOT_kD) < 1e-6) {
+                && Math.abs(kP) < 1e-6
+                && Math.abs(kI) < 1e-6
+                && Math.abs(kD) < 1e-6) {
             controller.setPID(8.0, 0.0, 0.4);
         }
 
@@ -63,7 +79,17 @@ public class Pivot extends SubsystemBase {
     }
 
     public void setGoalRadians(double angleRad) {
-        goalAngleRad = clampToLimits(angleRad, inputs.positionRad);
+        setGoalInternal(angleRad, 0.0, inputs.positionRad);
+    }
+
+    /** Position goal with explicit velocity feedforward (rad/s). */
+    public void setGoalRadians(double angleRad, double velocityFeedforwardRadPerSec) {
+        setGoalInternal(angleRad, velocityFeedforwardRadPerSec, goalAngleRad);
+    }
+
+    private void setGoalInternal(double angleRad, double velocityFeedforwardRadPerSec, double referenceAngleRad) {
+        goalAngleRad = clampToLimits(angleRad, referenceAngleRad);
+        goalVelocityFeedforwardRadPerSec = velocityFeedforwardRadPerSec;
         controller.setGoal(goalAngleRad);
         goalInitialized = true;
     }
@@ -74,12 +100,33 @@ public class Pivot extends SubsystemBase {
         setGoalRadians(turretAngle.getRadians());
     }
 
+    public void resetPositionRadians(double positionRad) {
+        goalAngleRad = positionRad;
+        controller.reset(positionRad);
+        controller.setGoal(positionRad);
+        goalInitialized = true;
+        io.resetPositionRadians(positionRad);
+    }
+
+    public double getAbsoluteEncoderRotations() {
+        return inputs.encoder0AbsoluteRot;
+    }
+
+    public void seedFromCANCoder() {
+        double positionRad = getAbsoluteEncoderRotations() * 2.0 * Math.PI;
+        resetPositionRadians(positionRad);
+    }
+
     public boolean atGoal() {
         return controller.atGoal();
     }
 
     public double getAngleRadians() {
         return inputs.positionRad;
+    }
+
+    public double getVelocityRadPerSec() {
+        return inputs.velocityRadPerSec;
     }
 
     public void stop() {
@@ -89,6 +136,10 @@ public class Pivot extends SubsystemBase {
     @Override
     public void periodic() {
         updateInputs();
+        if (TestModeUtil.isRealTest()) {
+            io.stop();
+            return;
+        }
         runController();
     }
 
@@ -99,16 +150,16 @@ public class Pivot extends SubsystemBase {
 
     private void runController() {
         if (!goalInitialized) {
-        goalAngleRad = clampToLimits(inputs.positionRad, inputs.positionRad);
-        controller.reset(goalAngleRad);
-        controller.setGoal(goalAngleRad);
-        goalInitialized = true;
-    }
+            goalAngleRad = clampToLimits(inputs.positionRad, inputs.positionRad);
+            controller.reset(goalAngleRad);
+            controller.setGoal(goalAngleRad);
+            goalInitialized = true;
+        }
 
-        controller.setGoal(clampToLimits(goalAngleRad, inputs.positionRad));
+        controller.setGoal(goalAngleRad);
         double pidOutput = controller.calculate(inputs.positionRad);
         TrapezoidProfile.State setpoint = controller.getSetpoint();
-        double ffVolts = feedforward.calculate(setpoint.velocity);
+        double ffVolts = feedforward.calculate(goalVelocityFeedforwardRadPerSec);
         double volts = MathUtil.clamp(pidOutput + ffVolts, -12.0, 12.0);
 
         io.setVoltage(volts);
@@ -116,6 +167,7 @@ public class Pivot extends SubsystemBase {
         Logger.recordOutput("Pivot/GoalRad", goalAngleRad);
         Logger.recordOutput("Pivot/ControllerSetpointRad", setpoint.position);
         Logger.recordOutput("Pivot/ControllerSetpointVelRadPerSec", setpoint.velocity);
+        Logger.recordOutput("Pivot/VelocityFeedforwardRadPerSec", goalVelocityFeedforwardRadPerSec);
         Logger.recordOutput("Pivot/AppliedVolts", volts);
     }
 

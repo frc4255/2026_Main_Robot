@@ -74,7 +74,10 @@ public class Swerve extends SubsystemBase {
                             translation.getY(),
                             rotation,
                             getHeading().rotateBy(inverse))
-                    : new ChassisSpeeds(translation.getX(), translation.getY(), rotation));
+                    : new ChassisSpeeds(
+                            translation.getX(),
+                            translation.getY(),
+                            rotation));
         SwerveDriveKinematics.desaturateWheelSpeeds(swerveModuleStates, Constants.Swerve.maxSpeed);
 
         Logger.recordOutput("Swerve/FieldRelative", fieldRelative);
@@ -186,7 +189,8 @@ public class Swerve extends SubsystemBase {
     }
 
     public Rotation2d getGyroYaw() {
-        return Rotation2d.fromRadians(inputs.gyroYawRad);
+        double sign = Constants.Swerve.GYRO_CCW_POSITIVE ? 1.0 : -1.0;
+        return Rotation2d.fromRadians(inputs.gyroYawRad * sign);
     }
 
     public void resetModulesToAbsolute() {
@@ -218,6 +222,8 @@ public class Swerve extends SubsystemBase {
 
         Logger.recordOutput("Robot Pose2d", getPose());
         Logger.recordOutput("Gyro angle", getGyroYaw().getDegrees());
+        Logger.recordOutput("Swerve/PoseHeadingDeg", getHeading().getDegrees());
+        Logger.recordOutput("Swerve/GyroHeadingDeg", getGyroYaw().getDegrees());
 
         int count = Math.min(4, inputs.steerPositionRad.length);
         for (int i = 0; i < count; i++) {

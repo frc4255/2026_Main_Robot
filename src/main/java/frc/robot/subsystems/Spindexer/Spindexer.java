@@ -3,9 +3,11 @@ package frc.robot.subsystems.Spindexer;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.ProfiledPIDController;
 import edu.wpi.first.math.trajectory.TrapezoidProfile;
+import edu.wpi.first.math.util.Units;
 import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants;
+import frc.robot.TestModeUtil;
 import org.littletonrobotics.junction.Logger;
 
 public class Spindexer extends SubsystemBase {
@@ -13,7 +15,7 @@ public class Spindexer extends SubsystemBase {
     private final SpindexerIOInputsAutoLogged inputs = new SpindexerIOInputsAutoLogged();
 
     private final ProfiledPIDController spindexerVelocityPID;
-    private double spindexerVelocityGoal;
+    private double spindexerVelocityGoalRadPerSec;
 
     public Spindexer() {
         this(RobotBase.isReal() ? new SpindexerIOReal() : new SpindexerIOSim());
@@ -27,10 +29,11 @@ public class Spindexer extends SubsystemBase {
                 Constants.Spindexer.SPINDEXER_kI,
                 Constants.Spindexer.SPINDEXER_kD,
                 new TrapezoidProfile.Constraints(
-                        Constants.Spindexer.SPINDEXER_MAX_VELOCITY,
-                        Constants.Spindexer.SPINDEXER_MAX_ACCELERATION));
-        spindexerVelocityPID.setTolerance(Constants.Spindexer.SPINDEXER_VELOCITY_TOLERANCE);
-        spindexerVelocityGoal = 0.0;
+                        Units.rotationsToRadians(Constants.Spindexer.SPINDEXER_MAX_VELOCITY_REV_PER_SEC),
+                        Units.rotationsToRadians(Constants.Spindexer.SPINDEXER_MAX_ACCELERATION_REV_PER_SEC_SQ)));
+        spindexerVelocityPID.setTolerance(
+                Units.rotationsToRadians(Constants.Spindexer.SPINDEXER_VELOCITY_TOLERANCE_REV_PER_SEC));
+        spindexerVelocityGoalRadPerSec = 0.0;
         spindexerVelocityPID.reset(0.0);
     }
 
@@ -42,60 +45,78 @@ public class Spindexer extends SubsystemBase {
         io.stopRoller();
     }
 
-    public void setSpindexerVelocity(double velocityRotPerSec) {
-        spindexerVelocityGoal = velocityRotPerSec;
-        spindexerVelocityPID.setGoal(velocityRotPerSec);
+    public void setSpindexerVelocityRotPerSec(double velocityRotPerSec) {
+        setSpindexerVelocityRadPerSec(Units.rotationsToRadians(velocityRotPerSec));
+    }
+
+    public void setSpindexerVelocityRadPerSec(double velocityRadPerSec) {
+        spindexerVelocityGoalRadPerSec = velocityRadPerSec;
+        spindexerVelocityPID.setGoal(velocityRadPerSec);
     }
 
     public void runSpindexer() {
-        setSpindexerVelocity(Constants.Spindexer.SPINDEXER_VELOCITY);
+        setSpindexerVelocityRotPerSec(Constants.Spindexer.SPINDEXER_VELOCITY_REV_PER_SEC);
         runRoller();
     }
 
     public void runSpindexerReverse() {
-        setSpindexerVelocity(-Constants.Spindexer.SPINDEXER_VELOCITY);
+        setSpindexerVelocityRotPerSec(-Constants.Spindexer.SPINDEXER_VELOCITY_REV_PER_SEC);
         setRollerReverse();
     }
 
     public void stopSpindexer() {
-        setSpindexerVelocity(0.0);
+        setSpindexerVelocityRadPerSec(0.0);
         stopRoller();
     }
 
     public void goToIndexedPosition() {
-        setSpindexerVelocity(0.0);
+        setSpindexerVelocityRadPerSec(0.0);
     }
 
-    public double getSpindexerPosition() {
-        return inputs.spindexerPositionRot;
+    public double getSpindexerPositionRotations() {
+        return inputs.spindexerPositionRotations;
     }
 
     public boolean atIndexedPosition() {
-        return Math.abs(getSpindexerPosition() - Constants.Spindexer.SPINDEXER_INDEX_POSITION_ROT)
-                <= Constants.Spindexer.SPINDEXER_VELOCITY_TOLERANCE;
+        return Math.abs(getSpindexerPositionRotations() - Constants.Spindexer.SPINDEXER_INDEX_POSITION_ROTATIONS)
+                <= Constants.Spindexer.SPINDEXER_POSITION_TOLERANCE_ROTATIONS;
     }
 
     public boolean spindexerAtGoal() {
         return spindexerVelocityPID.atGoal();
     }
 
-    public double getSpindexerVelocity() {
-        return inputs.spindexerVelocityRotPerSec;
+    public double getSpindexerVelocityRadPerSec() {
+        return inputs.spindexerVelocityRadPerSec;
+    }
+
+    public double getSpindexerVelocityRotPerSec() {
+        return Units.radiansToRotations(inputs.spindexerVelocityRadPerSec);
     }
 
     @Override
     public void periodic() {
+        if (TestModeUtil.isRealTest()) {
+            io.stopSpindexer();
+            io.stopRoller();
+            return;
+        }
+
         io.updateInputs(inputs);
         Logger.processInputs("Spindexer", inputs);
 
-        double pidOutput = spindexerVelocityPID.calculate(getSpindexerVelocity());
+        double pidOutput = spindexerVelocityPID.calculate(getSpindexerVelocityRadPerSec());
         double volts = MathUtil.clamp(pidOutput, -12.0, 12.0);
         io.setSpindexerVoltage(volts);
 
-        Logger.recordOutput("Spindexer/SpindexerVelocity", getSpindexerVelocity());
-        Logger.recordOutput("Spindexer/SpindexerVelocityGoal", spindexerVelocityGoal);
+        Logger.recordOutput("Spindexer/SpindexerVelocityRadPerSec", getSpindexerVelocityRadPerSec());
+        Logger.recordOutput("Spindexer/SpindexerVelocityRotPerSec", getSpindexerVelocityRotPerSec());
+        Logger.recordOutput("Spindexer/SpindexerVelocityGoalRadPerSec", spindexerVelocityGoalRadPerSec);
+        Logger.recordOutput(
+                "Spindexer/SpindexerVelocityGoalRotPerSec",
+                Units.radiansToRotations(spindexerVelocityGoalRadPerSec));
         Logger.recordOutput("Spindexer/SpindexerVoltage", volts);
-        Logger.recordOutput("Spindexer/SpindexerPosition", inputs.spindexerPositionRot);
+        Logger.recordOutput("Spindexer/SpindexerPositionRotations", inputs.spindexerPositionRotations);
         Logger.recordOutput("Spindexer/RollerCurrent", inputs.rollerCurrentAmps);
         Logger.recordOutput("Spindexer/RotateCurrent", inputs.spindexerCurrentAmps);
     }

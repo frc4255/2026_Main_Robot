@@ -9,6 +9,8 @@ import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import org.littletonrobotics.junction.Logger;
 import java.util.function.Supplier;
 import edu.wpi.first.math.geometry.Rotation2d;
+import frc.robot.Constants;
+import frc.robot.RobotState;
 import frc.robot.subsystems.Intake.Intake;
 import frc.robot.subsystems.Shooter.Flywheel.Flywheel;
 import frc.robot.subsystems.Shooter.Pivot.Pivot;
@@ -25,14 +27,9 @@ import frc.robot.subsystems.Spindexer.Spindexer;
  * <p>Adjust lengths in {@link SimConstants.Mechanism}.
  */
 public class SimVisualizer {
-    private static final double PIVOT_MIN_DEG = 0.0;
-    private static final double PIVOT_MAX_DEG = 360.0;
     private static final double HOOD_RANGE_DEG = 45.0;
-    private static final double INTAKE_EXTEND_TIME_S = 1.0;
-    private static final double INTAKE_EXTEND_RATE_M_PER_SEC =
-            SimConstants.Mechanism.INTAKE_ARM_LENGTH_M / INTAKE_EXTEND_TIME_S;
-    private static final double TRIGGER_DEADBAND = 0.05;
-    private static final double SPINDEXER_FALLBACK_SPIN_DEG_PER_SEC = 720.0;
+    private static final double EXTENSION_FILTER_RATE_M_PER_SEC =
+            SimConstants.IntakeSim.EXTENSION_MAX_VEL_M_PER_SEC;
 
     private final Pivot pivot;
     private final VariableHood hood;
@@ -41,13 +38,16 @@ public class SimVisualizer {
     private final Spindexer spindexer;
     private final CommandXboxController driver;
     private final Supplier<Rotation2d> headingSupplier;
+    private final Supplier<Rotation2d> turretFieldYawSupplier;
+    private final RobotState robotState;
 
     private double visualPivotDeg;
     private final double visualHoodMinDeg;
     private final double visualHoodMaxDeg;
     private double visualHoodDeg;
     private double intakeExtensionMeters;
-    private double spindexerAngleDeg;
+    private double intakeExtensionGoalMeters;
+    private double spindexerPositionRotations;
     private double lastTimestampSec;
 
     public SimVisualizer(
@@ -57,7 +57,9 @@ public class SimVisualizer {
             Intake intake,
             Spindexer spindexer,
             CommandXboxController driver,
-            Supplier<Rotation2d> headingSupplier) {
+            Supplier<Rotation2d> headingSupplier,
+            Supplier<Rotation2d> turretFieldYawSupplier,
+            RobotState robotState) {
         this.pivot = pivot;
         this.hood = hood;
         this.flywheel = flywheel;
@@ -65,13 +67,16 @@ public class SimVisualizer {
         this.spindexer = spindexer;
         this.driver = driver;
         this.headingSupplier = headingSupplier;
+        this.turretFieldYawSupplier = turretFieldYawSupplier;
+        this.robotState = robotState;
 
-        visualPivotDeg = wrapDegrees(Math.toDegrees(pivot.getAngleRadians() + headingSupplier.get().getRadians()));
+        visualPivotDeg = Math.toDegrees(pivot.getAngleRadians());
         visualHoodMinDeg = 0.0;
         visualHoodMaxDeg = HOOD_RANGE_DEG;
         visualHoodDeg = clampHood(0.0);
-        intakeExtensionMeters = clampIntake(intake.getPivotPosition() * SimConstants.Mechanism.INTAKE_ARM_LENGTH_M);
-        spindexerAngleDeg = 0.0;
+        intakeExtensionMeters = clampIntake(intake.getExtensionMeters());
+        intakeExtensionGoalMeters = intakeExtensionMeters;
+        spindexerPositionRotations = spindexer.getSpindexerPositionRotations();
         lastTimestampSec = Timer.getFPGATimestamp();
     }
 
@@ -86,13 +91,14 @@ public class SimVisualizer {
         updateIntake(dt);
         updatePivot(dt);
         updateHood(dt);
-        updateSpindexer(dt);
+        updateSpindexer();
 
         // Turret chain: base at origin, one segment for pivot
         Pose3d[] turretPoses = buildChain(
                 SimConstants.Mechanism3d.SHOOTER_ROOT_X_M,
                 SimConstants.Mechanism3d.SHOOTER_ROOT_Y_M,
                 SimConstants.Mechanism3d.SHOOTER_ROOT_Z_M,
+                0.0,
                 new double[] {SimConstants.Mechanism.SHOOTER_PIVOT_LENGTH_M},
                 new double[] {visualPivotDeg});
 
@@ -107,45 +113,76 @@ public class SimVisualizer {
                         Rotation3d.kZero)
         };
 
-        // Spindexer: single segment showing rotation about y-axis
-        Pose3d[] spindexerPoses = buildChain(
-                SimConstants.Mechanism3d.SPINDEXER_ROOT_X_M,
-                SimConstants.Mechanism3d.SPINDEXER_ROOT_Y_M,
-                SimConstants.Mechanism3d.SPINDEXER_ROOT_Z_M,
-                new double[] {SimConstants.Mechanism.SPINDEXER_LENGTH_M},
-                new double[] {spindexerAngleDeg});
+        // Spindexer: pure rotation in place.
+        double spindexerYawRad = spindexerPositionRotations * 2.0 * Math.PI;
+        Pose3d[] spindexerPoses = new Pose3d[] {
+                new Pose3d(
+                        SimConstants.Mechanism3d.SPINDEXER_ROOT_X_M,
+                        SimConstants.Mechanism3d.SPINDEXER_ROOT_Y_M,
+                        SimConstants.Mechanism3d.SPINDEXER_ROOT_Z_M,
+                        new Rotation3d(0.0, 0.0, spindexerYawRad))
+        };
+
+        // Combined component array matching a 4-component model: turret base, hood, intake, spindexer.
+        Pose3d[] componentPoses = new Pose3d[] {
+                new Pose3d(
+                        SimConstants.Mechanism3d.SHOOTER_ROOT_X_M,
+                        SimConstants.Mechanism3d.SHOOTER_ROOT_Y_M,
+                        SimConstants.Mechanism3d.SHOOTER_ROOT_Z_M,
+                        Rotation3d.kZero),
+                hoodPoses[0],
+                intakePoses[0],
+                spindexerPoses[0]
+        };
 
         Logger.recordOutput(SimConstants.Mechanism3d.TURRET_TOPIC, turretPoses);
         Logger.recordOutput(SimConstants.Mechanism3d.HOOD_TOPIC, hoodPoses);
         Logger.recordOutput(SimConstants.Mechanism3d.INTAKE_TOPIC, intakePoses);
         Logger.recordOutput(SimConstants.Mechanism3d.SPINDEXER_TOPIC, spindexerPoses);
+        Logger.recordOutput(SimConstants.Mechanism3d.COMPONENTS_TOPIC, componentPoses);
 
-        Logger.recordOutput("Sim/Mechanism3d/DebugAnglesDeg",
-                new double[] {visualPivotDeg, visualHoodDeg, spindexerAngleDeg});
+        Logger.recordOutput("Sim/Mechanism3d/DebugState",
+                new double[] {visualPivotDeg, visualHoodDeg, spindexerPositionRotations});
     }
 
-    private Pose3d[] buildChain(double rootX, double rootY, double rootZ, double[] segmentLengths, double[] segmentAnglesDeg) {
+    private Pose3d[] buildChain(double rootX, double rootY, double rootZ, double baseYawRad,
+                                double[] segmentLengths, double[] segmentAnglesDeg) {
         Pose3d[] poses = new Pose3d[segmentLengths.length];
-        Pose3d current = new Pose3d(rootX, rootY, rootZ, Rotation3d.kZero);
+        Pose3d current = new Pose3d(rootX, rootY, rootZ, new Rotation3d(0.0, 0.0, baseYawRad));
         for (int i = 0; i < segmentLengths.length; i++) {
-            Rotation3d nextRotation = current.getRotation().plus(
+            Transform3d jointRotation = new Transform3d(
+                    0.0, 0.0, 0.0,
                     new Rotation3d(0.0, 0.0, Math.toRadians(segmentAnglesDeg[i])));
-            Pose3d jointPose = new Pose3d(current.getTranslation(), nextRotation);
-            poses[i] = jointPose;
-            current = jointPose.transformBy(new Transform3d(segmentLengths[i], 0.0, 0.0, Rotation3d.kZero));
+            Transform3d jointTranslation = new Transform3d(
+                    segmentLengths[i], 0.0, 0.0, Rotation3d.kZero);
+
+            current = current.transformBy(jointRotation).transformBy(jointTranslation);
+            poses[i] = current;
         }
         return poses;
     }
 
     private void updateIntake(double dt) {
-        double delta = INTAKE_EXTEND_RATE_M_PER_SEC * dt;
-        boolean extend = getLeftTriggerAxis() > TRIGGER_DEADBAND;
-        intakeExtensionMeters = clampIntake(intakeExtensionMeters + (extend ? delta : -delta));
+        intakeExtensionGoalMeters =
+                clampIntake(intake.getExtensionMeters());
+        double delta = EXTENSION_FILTER_RATE_M_PER_SEC * dt;
+        double error = intakeExtensionGoalMeters - intakeExtensionMeters;
+        double step = MathUtil.clamp(error, -delta, delta);
+        intakeExtensionMeters = clampIntake(intakeExtensionMeters + step);
     }
 
     private void updatePivot(double dt) {
-        double turretFieldDeg = Math.toDegrees(pivot.getAngleRadians() + headingSupplier.get().getRadians());
-        visualPivotDeg = wrapDegrees(turretFieldDeg);
+        double headingSign = Constants.ShotParameters.TURRET_HEADING_SIGN;
+        double robotHeadingRad = headingSupplier.get().getRadians() * headingSign;
+        Rotation2d fieldSetpoint = robotState != null ? robotState.getLastTurretFieldSetpoint() : null;
+
+        // Use the ghost/debug field setpoint converted to robot frame; fall back to measured pivot.
+        double targetVisualRad = (fieldSetpoint != null)
+                ? (fieldSetpoint.getRadians() - robotHeadingRad)
+                : pivot.getAngleRadians();
+        visualPivotDeg = Math.toDegrees(targetVisualRad);
+
+        Logger.recordOutput("Sim/Turret/PivotDeg", visualPivotDeg);
     }
 
     private void updateHood(double dt) {
@@ -153,18 +190,8 @@ public class SimVisualizer {
         visualHoodDeg = clampHood(hoodDeg);
     }
 
-    private void updateSpindexer(double dt) {
-        double leftTrigger = getLeftTriggerAxis();
-        boolean spinActive = leftTrigger > TRIGGER_DEADBAND || Math.abs(spindexer.getSpindexerVelocity()) > 0.05;
-        double rateDegPerSec = -spindexer.getSpindexerVelocity() * 360.0;
-        if (Math.abs(rateDegPerSec) < 1e-3 && spinActive) {
-            rateDegPerSec = -SPINDEXER_FALLBACK_SPIN_DEG_PER_SEC;
-        }
-        spindexerAngleDeg = wrapDegrees(spindexerAngleDeg + rateDegPerSec * dt);
-    }
-
-    private double getLeftTriggerAxis() {
-        return driver.getHID().getRawAxis(SimConstants.DriverControls.LEFT_TRIGGER_AXIS);
+    private void updateSpindexer() {
+        spindexerPositionRotations = spindexer.getSpindexerPositionRotations();
     }
 
     /**
@@ -202,19 +229,11 @@ public class SimVisualizer {
         return new Pose3d[] {hoodOrigin, hoodTip};
     }
 
-    private double clampPivot(double angleDeg) {
-        return MathUtil.inputModulus(angleDeg, PIVOT_MIN_DEG, PIVOT_MAX_DEG);
-    }
-
     private double clampHood(double angleDeg) {
         return MathUtil.clamp(angleDeg, visualHoodMinDeg, visualHoodMaxDeg);
     }
 
     private double clampIntake(double extensionMeters) {
-        return MathUtil.clamp(extensionMeters, 0.0, SimConstants.Mechanism.INTAKE_ARM_LENGTH_M);
-    }
-
-    private double wrapDegrees(double degrees) {
-        return MathUtil.inputModulus(degrees, 0.0, 360.0);
+        return MathUtil.clamp(extensionMeters, 0.0, SimConstants.Mechanism.INTAKE_MAX_EXTENSION_M);
     }
 }

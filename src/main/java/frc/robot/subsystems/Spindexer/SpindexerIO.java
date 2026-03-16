@@ -5,8 +5,8 @@ import org.littletonrobotics.junction.AutoLog;
 public interface SpindexerIO {
     @AutoLog
     class SpindexerInputs {
-        public double spindexerPositionRot;
-        public double spindexerVelocityRotPerSec;
+        public double spindexerPositionRotations;
+        public double spindexerVelocityRadPerSec;
         public double spindexerAppliedVolts;
         public double spindexerCurrentAmps;
 

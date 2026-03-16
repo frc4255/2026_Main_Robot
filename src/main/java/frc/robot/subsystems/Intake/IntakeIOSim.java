@@ -6,13 +6,13 @@ import edu.wpi.first.wpilibj.Timer;
 import frc.robot.sim.SimConstants;
 
 /**
- * Simple physics-ish sim: pivot modeled as a first-order system with damping;
- * roller modeled as a capped acceleration. Units are rotations and rotations/sec.
+ * Simple physics-ish sim: extension modeled as a first-order system with damping;
+ * roller modeled as a capped acceleration. Units are meters and meters/sec.
  */
 public class IntakeIOSim implements IntakeIO {
-    private double pivotPosRot = SimConstants.IntakeSim.START_PIVOT_ROT;
-    private double pivotVelRotPerSec = 0.0;
-    private double pivotAppliedVolts = 0.0;
+    private double extensionPositionMeters = SimConstants.IntakeSim.START_EXTENSION_METERS;
+    private double extensionVelocityMetersPerSec = 0.0;
+    private double extensionAppliedVolts = 0.0;
 
     private double rollerVelRotPerSec = 0.0;
     private double rollerAppliedVolts = 0.0;
@@ -28,13 +28,21 @@ public class IntakeIOSim implements IntakeIO {
         }
         lastTimestamp = now;
 
-        // Pivot dynamics
-        double pivotAccel = (pivotAppliedVolts / RobotController.getBatteryVoltage()) * SimConstants.IntakeSim.PIVOT_MAX_ACCEL_ROT_PER_SEC2
-                - pivotVelRotPerSec * SimConstants.IntakeSim.PIVOT_DAMPING;
-        pivotVelRotPerSec += pivotAccel * dt;
-        pivotVelRotPerSec = MathUtil.clamp(pivotVelRotPerSec, -SimConstants.IntakeSim.PIVOT_MAX_VEL_ROT_PER_SEC, SimConstants.IntakeSim.PIVOT_MAX_VEL_ROT_PER_SEC);
-        pivotPosRot += pivotVelRotPerSec * dt;
-        pivotPosRot = MathUtil.clamp(pivotPosRot, SimConstants.IntakeSim.MIN_PIVOT_ROT, SimConstants.IntakeSim.MAX_PIVOT_ROT);
+        // Extension dynamics
+        double extensionAccel =
+                (extensionAppliedVolts / RobotController.getBatteryVoltage())
+                                * SimConstants.IntakeSim.EXTENSION_MAX_ACCEL_M_PER_SEC2
+                        - extensionVelocityMetersPerSec * SimConstants.IntakeSim.EXTENSION_DAMPING;
+        extensionVelocityMetersPerSec += extensionAccel * dt;
+        extensionVelocityMetersPerSec = MathUtil.clamp(
+                extensionVelocityMetersPerSec,
+                -SimConstants.IntakeSim.EXTENSION_MAX_VEL_M_PER_SEC,
+                SimConstants.IntakeSim.EXTENSION_MAX_VEL_M_PER_SEC);
+        extensionPositionMeters += extensionVelocityMetersPerSec * dt;
+        extensionPositionMeters = MathUtil.clamp(
+                extensionPositionMeters,
+                SimConstants.IntakeSim.MIN_EXTENSION_METERS,
+                SimConstants.IntakeSim.MAX_EXTENSION_METERS);
 
         // Roller dynamics
         double rollerAccel = (rollerAppliedVolts / RobotController.getBatteryVoltage()) * SimConstants.IntakeSim.ROLLER_MAX_ACCEL_ROT_PER_SEC2
@@ -42,10 +50,10 @@ public class IntakeIOSim implements IntakeIO {
         rollerVelRotPerSec += rollerAccel * dt;
         rollerVelRotPerSec = MathUtil.clamp(rollerVelRotPerSec, -SimConstants.IntakeSim.ROLLER_MAX_VEL_ROT_PER_SEC, SimConstants.IntakeSim.ROLLER_MAX_VEL_ROT_PER_SEC);
 
-        inputs.pivotPositionRot = pivotPosRot;
-        inputs.pivotVelocityRotPerSec = pivotVelRotPerSec;
-        inputs.pivotAppliedVolts = pivotAppliedVolts;
-        inputs.pivotCurrentAmps = Math.abs(pivotAppliedVolts) / RobotController.getBatteryVoltage() * 40.0;
+        inputs.extensionPositionMeters = extensionPositionMeters;
+        inputs.extensionVelocityMetersPerSec = extensionVelocityMetersPerSec;
+        inputs.extensionAppliedVolts = extensionAppliedVolts;
+        inputs.extensionCurrentAmps = Math.abs(extensionAppliedVolts) / RobotController.getBatteryVoltage() * 40.0;
 
         inputs.rollerVelocityRotPerSec = rollerVelRotPerSec;
         inputs.rollerAppliedVolts = rollerAppliedVolts;
@@ -53,8 +61,9 @@ public class IntakeIOSim implements IntakeIO {
     }
 
     @Override
-    public void setPivotVoltage(double volts) {
-        pivotAppliedVolts = MathUtil.clamp(volts, -RobotController.getBatteryVoltage(), RobotController.getBatteryVoltage());
+    public void setExtensionVoltage(double volts) {
+        extensionAppliedVolts =
+                MathUtil.clamp(volts, -RobotController.getBatteryVoltage(), RobotController.getBatteryVoltage());
     }
 
     @Override
@@ -63,8 +72,8 @@ public class IntakeIOSim implements IntakeIO {
     }
 
     @Override
-    public void stopPivot() {
-        pivotAppliedVolts = 0.0;
+    public void stopExtension() {
+        extensionAppliedVolts = 0.0;
     }
 
     @Override
@@ -73,8 +82,11 @@ public class IntakeIOSim implements IntakeIO {
     }
 
     @Override
-    public void resetPivotPositionRotations(double rotations) {
-        pivotPosRot = MathUtil.clamp(rotations, SimConstants.IntakeSim.MIN_PIVOT_ROT, SimConstants.IntakeSim.MAX_PIVOT_ROT);
-        pivotVelRotPerSec = 0.0;
+    public void resetExtensionPositionMeters(double positionMeters) {
+        extensionPositionMeters = MathUtil.clamp(
+                positionMeters,
+                SimConstants.IntakeSim.MIN_EXTENSION_METERS,
+                SimConstants.IntakeSim.MAX_EXTENSION_METERS);
+        extensionVelocityMetersPerSec = 0.0;
     }
 }

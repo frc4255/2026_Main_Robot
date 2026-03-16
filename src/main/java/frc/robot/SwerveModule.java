@@ -1,5 +1,6 @@
 package frc.robot;
 
+import com.ctre.phoenix6.configs.MotorOutputConfigs;
 import com.ctre.phoenix6.controls.DutyCycleOut;
 import com.ctre.phoenix6.controls.PositionVoltage;
 import com.ctre.phoenix6.controls.VelocityVoltage;
@@ -41,11 +42,24 @@ public class SwerveModule {
         /* Angle Motor Config */
         mAngleMotor = new TalonFX(moduleConstants.angleMotorID);
         mAngleMotor.getConfigurator().apply(Robot.ctreConfigs.swerveAngleFXConfig);
+        mAngleMotor.getConfigurator().apply(
+                new MotorOutputConfigs()
+                        .withInverted(moduleConstants.angleMotorInverted
+                                ? Constants.Swerve.oppositeAngleMotorInvert
+                                : Constants.Swerve.angleMotorInvert)
+                        .withNeutralMode(Constants.Swerve.angleNeutralMode));
         resetToAbsolute();
 
         /* Drive Motor Config */
         mDriveMotor = new TalonFX(moduleConstants.driveMotorID);
         mDriveMotor.getConfigurator().apply(Robot.ctreConfigs.swerveDriveFXConfig);
+        // Allow per-module drive inversion for modules assembled with opposite wheel polarity.
+        mDriveMotor.getConfigurator().apply(
+                new MotorOutputConfigs()
+                        .withInverted(moduleConstants.driveMotorInverted
+                                ? Constants.Swerve.oppositeDriveMotorInvert
+                                : Constants.Swerve.driveMotorInvert)
+                        .withNeutralMode(Constants.Swerve.driveNeutralMode));
         mDriveMotor.getConfigurator().setPosition(0.0);
     }
 

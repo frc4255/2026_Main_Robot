@@ -2,7 +2,9 @@ package frc.robot.commands.Shooter;
 
 import java.util.function.Supplier;
 
+import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.RobotState;
 import frc.robot.subsystems.Shooter.Pivot.Pivot;
@@ -12,6 +14,8 @@ public class AutoAimTurret extends Command {
     private final Pivot pivot;
     private final RobotState robotState;
     private final Supplier<Rotation2d> headingSupplier;
+    private double lastTimestamp = Timer.getFPGATimestamp();
+    private double lastHeadingRad = 0.0;
 
     public AutoAimTurret(Pivot pivot, RobotState robotState, Supplier<Rotation2d> headingSupplier) {
         this.pivot = pivot;
@@ -21,10 +25,34 @@ public class AutoAimTurret extends Command {
     }
 
     @Override
+    public void initialize() {
+        lastTimestamp = Timer.getFPGATimestamp();
+        lastHeadingRad = headingSupplier.get().getRadians();
+        robotState.resetTurretGoal(pivot.getAngleRadians(), headingSupplier.get());
+    }
+
+    @Override
     public void execute() {
-        var turretYawRobotFrame = robotState.getTurretRobotRelativeSetpoint(
-                headingSupplier.get(), pivot.getAngleRadians());
-        pivot.setGoalRadians(turretYawRobotFrame.getRadians());
+        double now = Timer.getFPGATimestamp();
+        double dt = now - lastTimestamp;
+        if (dt <= 0.0 || dt > 0.25) {
+            dt = 0.02;
+        }
+        lastTimestamp = now;
+
+        double headingRad = headingSupplier.get().getRadians();
+        double deltaHeading = MathUtil.inputModulus(headingRad - lastHeadingRad, -Math.PI, Math.PI);
+        double robotAngularRate = deltaHeading / dt;
+        lastHeadingRad = headingRad;
+
+        RobotState.TurretControlOutput control = robotState.calculateTurretControl(
+                headingSupplier.get(),
+                robotAngularRate,
+                pivot.getAngleRadians(),
+                pivot.getVelocityRadPerSec(),
+                dt);
+
+        pivot.setGoalRadians(control.goalRobotRad(), control.velocityFeedforwardRadPerSec());
     }
 
     @Override

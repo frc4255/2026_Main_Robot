@@ -5,10 +5,10 @@ import org.littletonrobotics.junction.AutoLog;
 public interface IntakeIO {
     @AutoLog
     class IntakeInputs {
-        public double pivotPositionRot;
-        public double pivotVelocityRotPerSec;
-        public double pivotAppliedVolts;
-        public double pivotCurrentAmps;
+        public double extensionPositionMeters;
+        public double extensionVelocityMetersPerSec;
+        public double extensionAppliedVolts;
+        public double extensionCurrentAmps;
 
         public double rollerVelocityRotPerSec;
         public double rollerAppliedVolts;
@@ -17,13 +17,13 @@ public interface IntakeIO {
 
     default void updateInputs(IntakeInputs inputs) {}
 
-    default void setPivotVoltage(double volts) {}
+    default void setExtensionVoltage(double volts) {}
 
     default void setRollerPercent(double percent) {}
 
-    default void stopPivot() {}
+    default void stopExtension() {}
 
     default void stopRoller() {}
 
-    default void resetPivotPositionRotations(double rotations) {}
+    default void resetExtensionPositionMeters(double positionMeters) {}
 }

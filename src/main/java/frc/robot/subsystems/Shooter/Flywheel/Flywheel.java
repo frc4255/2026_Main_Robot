@@ -14,6 +14,8 @@ import frc.lib.util.Calculator;
 import frc.lib.util.FlippingUtil;
 import frc.robot.FieldLayout;
 import frc.robot.StateManager.RobotStateMachine;
+import frc.robot.TestModeUtil;
+import frc.robot.sim.SimConstants;
 import frc.robot.subsystems.Shooter.ShooterConstants;
 
 import org.littletonrobotics.junction.Logger;
@@ -34,13 +36,9 @@ public class Flywheel extends SubsystemBase{
 
     private final FlywheelIOInputsAutoLogged inputs = new FlywheelIOInputsAutoLogged();
 
-    PIDController m_PIDController =
-        new PIDController(perRpmToPerRadPerSec(ShooterConstants.FlyWheel.FLYWHEEL_kP), 0, 0);
+    private final PIDController m_PIDController;
 
-    SimpleMotorFeedforward m_FeedforwardController =
-        new SimpleMotorFeedforward(ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kS, 
-                                    perRpmToPerRadPerSec(ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kV), 
-                                    perRpmToPerRadPerSec(ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kA));
+    private final SimpleMotorFeedforward m_FeedforwardController;
 
     private boolean activated = false;
     private boolean shooting = false;
@@ -58,6 +56,26 @@ public class Flywheel extends SubsystemBase{
         this.io = io;
         this.stateMachineSupplier = stateMachineSupplier;
         this.poseSupplier = poseSupplier;
+
+        boolean isReal = RobotBase.isReal();
+        double kP = isReal
+                ? ShooterConstants.FlyWheel.FLYWHEEL_kP
+                : SimConstants.Tuning.Flywheel.FLYWHEEL_kP;
+        double kS = isReal
+                ? ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kS
+                : SimConstants.Tuning.Flywheel.FLYWHEEL_FEEDFORWARD_kS;
+        double kV = isReal
+                ? ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kV
+                : SimConstants.Tuning.Flywheel.FLYWHEEL_FEEDFORWARD_kV;
+        double kA = isReal
+                ? ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kA
+                : SimConstants.Tuning.Flywheel.FLYWHEEL_FEEDFORWARD_kA;
+
+        m_PIDController = new PIDController(perRpmToPerRadPerSec(kP), 0, 0);
+        m_FeedforwardController = new SimpleMotorFeedforward(
+                kS,
+                perRpmToPerRadPerSec(kV),
+                perRpmToPerRadPerSec(kA));
 
         m_PIDController.setTolerance(rpmToRadPerSec(200)); //TODO Tune this
     }
@@ -116,6 +134,11 @@ public class Flywheel extends SubsystemBase{
     @Override
     public void periodic() {
         updateInputs();
+
+        if (TestModeUtil.isRealTest()) {
+            stop();
+            return;
+        }
 
         if (!activated) {
             io.stop();

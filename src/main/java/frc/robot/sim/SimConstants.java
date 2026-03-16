@@ -1,6 +1,7 @@
 package frc.robot.sim;
 
 import edu.wpi.first.math.util.Units;
+import frc.robot.Constants;
 
 /**
  * Central place to configure simulation behavior and visualization.
@@ -57,6 +58,45 @@ public final class SimConstants {
         public static final int RIGHT_TRIGGER_AXIS = USE_PS4_MAPPING ? 5 : 3;
     }
 
+    /**
+     * PID/FF gains used only while running in WPILib simulation so tuning can diverge from the real
+     * robot. Units mirror the real constants (RPM-based for flywheel, radians for pivots/hood).
+     */
+    public static final class Tuning {
+        private Tuning() {}
+
+        public static final class Flywheel {
+            private Flywheel() {}
+            public static final double FLYWHEEL_kP = 0.0008;
+
+            public static final double FLYWHEEL_FEEDFORWARD_kS = 0.1;
+            public static final double FLYWHEEL_FEEDFORWARD_kV = 0.0017;
+            public static final double FLYWHEEL_FEEDFORWARD_kA = 0.0002;
+        }
+
+        public static final class Pivot {
+            private Pivot() {}
+            public static final double PIVOT_kP = 10.0;
+            public static final double PIVOT_kI = 1.0;
+            public static final double PIVOT_kD = 5.0;
+
+            public static final double PIVOT_FEEDFORWARD_kS = 0.1;
+            public static final double PIVOT_FEEDFORWARD_kV = 0.0;
+            public static final double PIVOT_FEEDFORWARD_kA = 0.0;
+        }
+
+        public static final class VariableHood {
+            private VariableHood() {}
+            public static final double VARIABLE_HOOD_kP = 8.0;
+            public static final double VARIABLE_HOOD_kI = 0.0;
+            public static final double VARIABLE_HOOD_kD = 0.4;
+
+            public static final double VARIABLE_HOOD_FEEDFORWARD_kS = 0.0;
+            public static final double VARIABLE_HOOD_FEEDFORWARD_kV = 0.0;
+            public static final double VARIABLE_HOOD_FEEDFORWARD_kA = 0.0;
+        }
+    }
+
     public static final class Mechanism {
         private Mechanism() {}
         /** Width of the mechanism canvas (meters). Used for joint math when generating 3D poses. */
@@ -75,8 +115,8 @@ public final class SimConstants {
         public static final double HOOD_PIVOT_OFFSET_M = Units.inchesToMeters(7.5);
         /** Radius used to visualize flywheel speed. Increase for a bigger speed indicator. */
         public static final double FLYWHEEL_RADIUS_M = 0.2;
-        /** Length of the intake arm for visualization. */
-        public static final double INTAKE_ARM_LENGTH_M = Units.inchesToMeters(12.0);
+        /** Max intake extension shown in the mechanism view. */
+        public static final double INTAKE_MAX_EXTENSION_M = Constants.Intake.DEPLOY_POSITION_METERS;
         /** Length of the spindexer indicator. Increase for a longer spinner line. */
         public static final double SPINDEXER_LENGTH_M = 0.25;
     }
@@ -93,6 +133,8 @@ public final class SimConstants {
         public static final String INTAKE_TOPIC = TOPIC_PREFIX + "Intake";
         /** Spindexer joint chain topic. Attach your spindexer 3D asset to this in AdvantageScope. */
         public static final String SPINDEXER_TOPIC = TOPIC_PREFIX + "Spindexer";
+        /** Combined component chain topic (single Pose3d[] matching asset component count). */
+        public static final String COMPONENTS_TOPIC = TOPIC_PREFIX + "Components";
 
         /**
          * Anchor offsets (meters) for the start of each mechanism chain, relative to the robot
@@ -128,7 +170,7 @@ public final class SimConstants {
         /** Max pivot acceleration in radians per second squared. */
         public static final double MAX_ACCELERATION_RAD_PER_SEC_SQ = Math.toRadians(900.0); // 2.5x faster for sim
         /** Simple damping term applied to angular velocity. Increase to slow the sim response. */
-        public static final double DAMPING_COEFFICIENT = 1.0;
+        public static final double DAMPING_COEFFICIENT = 0.8;
     }
 
     public static final class HoodSim {
@@ -161,18 +203,20 @@ public final class SimConstants {
 
     public static final class IntakeSim {
         private IntakeSim() {}
-        /** Starting intake pivot position in rotations. */
-        public static final double START_PIVOT_ROT = 0.0;
-        /** Min pivot position in rotations for clamping. */
-        public static final double MIN_PIVOT_ROT = -0.5;
-        /** Max pivot position in rotations for clamping. */
-        public static final double MAX_PIVOT_ROT = 1.5;
-        /** Max pivot velocity in rotations per second. */
-        public static final double PIVOT_MAX_VEL_ROT_PER_SEC = 2.0;
-        /** Max pivot acceleration in rotations per second squared. */
-        public static final double PIVOT_MAX_ACCEL_ROT_PER_SEC2 = 10.0;
-        /** Damping term on pivot velocity. Increase to slow pivot motion. */
-        public static final double PIVOT_DAMPING = 0.5;
+        /** Starting intake extension in meters. */
+        public static final double START_EXTENSION_METERS = Constants.Intake.STOW_POSITION_METERS;
+        /** Min extension in meters for clamping. */
+        public static final double MIN_EXTENSION_METERS = Constants.Intake.STOW_POSITION_METERS;
+        /** Max extension in meters for clamping. */
+        public static final double MAX_EXTENSION_METERS = Constants.Intake.DEPLOY_POSITION_METERS;
+        /** Max extension velocity in meters per second. */
+        public static final double EXTENSION_MAX_VEL_M_PER_SEC =
+                Constants.Intake.EXTENSION_MAX_VELOCITY_METERS_PER_SEC * 4.0;
+        /** Max extension acceleration in meters per second squared. */
+        public static final double EXTENSION_MAX_ACCEL_M_PER_SEC2 =
+                Constants.Intake.EXTENSION_MAX_ACCELERATION_METERS_PER_SEC_SQ * 20.0;
+        /** Damping term on extension velocity. Increase to slow extension motion. */
+        public static final double EXTENSION_DAMPING = 0.5;
         /** Max roller velocity in rotations per second. */
         public static final double ROLLER_MAX_VEL_ROT_PER_SEC = 60.0;
         /** Max roller acceleration in rotations per second squared. */
@@ -183,13 +227,19 @@ public final class SimConstants {
 
     public static final class SpindexerSim {
         private SpindexerSim() {}
-        /** Starting spindexer angular velocity in rotations per second. */
-        public static final double START_VELOCITY_ROT_PER_SEC = 0.0;
+        /** Starting spindexer velocity in radians per second. */
+        public static final double START_VELOCITY_RAD_PER_SEC = 0.0;
         /** Max spindexer velocity in rotations per second. */
-        public static final double SPINDEXER_MAX_VEL_ROT_PER_SEC = 20.0;
+        public static final double SPINDEXER_MAX_VEL_REV_PER_SEC = 20.0;
+        /** Max spindexer velocity in radians per second. */
+        public static final double SPINDEXER_MAX_VEL_RAD_PER_SEC =
+                Units.rotationsToRadians(SPINDEXER_MAX_VEL_REV_PER_SEC);
         /** Max spindexer acceleration in rotations per second squared. */
-        public static final double SPINDEXER_MAX_ACCEL_ROT_PER_SEC2 = 200.0;
-        /** Damping term on spindexer velocity. Increase to slow the spin. */
+        public static final double SPINDEXER_MAX_ACCEL_REV_PER_SEC2 = 200.0;
+        /** Max spindexer acceleration in radians per second squared. */
+        public static final double SPINDEXER_MAX_ACCEL_RAD_PER_SEC2 =
+                Units.rotationsToRadians(SPINDEXER_MAX_ACCEL_REV_PER_SEC2);
+        /** Damping term on spindexer angular velocity. Increase to slow the motion. */
         public static final double SPINDEXER_DAMPING = 1.0;
         /** Max roller velocity in rotations per second. */
         public static final double ROLLER_MAX_VEL_ROT_PER_SEC = 80.0;

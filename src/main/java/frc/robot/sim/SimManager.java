@@ -3,6 +3,7 @@ package frc.robot.sim;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.wpilibj.RobotBase;
 import frc.robot.RobotContainer;
+import frc.robot.RobotState;
 import frc.robot.subsystems.Intake.Intake;
 import frc.robot.subsystems.Shooter.Flywheel.Flywheel;
 import frc.robot.subsystems.Shooter.Pivot.Pivot;
@@ -28,6 +29,7 @@ public class SimManager {
         Intake intake = container.getIntake();
         Spindexer spindexer = container.getSpindexer();
         CommandXboxController driver = container.getDriverController();
+        RobotState robotState = container.getRobotState();
         visualizer = new SimVisualizer(
                 pivot,
                 hood,
@@ -35,7 +37,9 @@ public class SimManager {
                 intake,
                 spindexer,
                 driver,
-                () -> container.getSwerve().getHeading());
+                () -> container.getSwerve().getHeading(),
+                () -> container.getRobotState().getLastTurretFieldSetpoint(),
+                robotState);
     }
 
     public void update() {

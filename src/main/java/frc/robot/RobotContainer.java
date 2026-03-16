@@ -16,6 +16,12 @@ import frc.robot.Swerve.Swerve;
 import frc.robot.autos.*;
 import frc.robot.commands.*;
 import frc.robot.commands.Shooter.AutoAimTurret;
+import frc.robot.commands.Background.UpdateLEDState;
+import frc.robot.commands.Supervisor.ClearSupervisorOverride;
+import frc.robot.commands.Supervisor.SetSupervisorMode;
+import frc.robot.commands.Supervisor.ToggleStowedMode;
+import frc.robot.commands.Intake.*;
+import frc.robot.commands.Spindexer.RequestSpindexerVelocity;
 import frc.robot.sim.SimConstants;
 import frc.robot.subsystems.Intake.Intake;
 import frc.robot.subsystems.Shooter.Flywheel.Flywheel;
@@ -65,9 +71,19 @@ public class RobotContainer {
     private final Trigger zeroGyro = driver.start();
     private final Trigger robotCentric = driver.back();
     private final Trigger rightBumper = driver.rightBumper();
+    private final Trigger leftBumper = driver.leftBumper();
     private final Trigger buttonB = driver.b();
     private final Trigger buttonA = driver.a();
     private final Trigger buttonX = driver.x();
+    private final Trigger buttonY = driver.y();
+    private final Trigger povUp = driver.povUp();
+    private final Trigger povDown = driver.povDown();
+    private final Trigger povLeft = driver.povLeft();
+    private final Trigger povRight = driver.povRight();
+    private final Trigger rightTriggerPressed =
+            new Trigger(() -> getRightTriggerAxis() >= Constants.DRIVER_TRIGGER_THRESHOLD);
+    private final Trigger leftTriggerPressed =
+            new Trigger(() -> getLeftTriggerAxis() >= Constants.DRIVER_TRIGGER_THRESHOLD);
 
     /* Subsystems */
     private final RobotState robotState = new RobotState();
@@ -94,7 +110,7 @@ public class RobotContainer {
             robotState,
             this::getRightTriggerAxis,
             this::getLeftTriggerAxis,
-            buttonB::getAsBoolean,
+            () -> false,
             rightBumper::getAsBoolean,
             buttonA::getAsBoolean);
 
@@ -104,14 +120,15 @@ public class RobotContainer {
         s_Swerve.setDefaultCommand(
             new TeleopSwerve(
                 s_Swerve, 
-                () -> -getLeftY(), 
-                () -> -getLeftX(), 
+                () -> getLeftY(),
+                () -> getLeftX(), 
                 () -> -getRightX(), 
                 () -> robotCentric.getAsBoolean()
             )
         );
         s_Swerve.bindRobotState(robotState);
-        s_Pivot.setDefaultCommand(new AutoAimTurret(s_Pivot, robotState, s_Swerve::getHeading));
+        s_Pivot.setDefaultCommand(new AutoAimTurret(s_Pivot, robotState, s_Swerve::getGyroYaw));
+        s_LEDs.setDefaultCommand(new UpdateLEDState(s_LEDs, robotState));
 
         // Configure the button bindings
         configureButtonBindings();
@@ -127,6 +144,18 @@ public class RobotContainer {
         /* Driver Buttons */
         zeroGyro.onTrue(new InstantCommand(() -> s_Swerve.zeroHeading()));
 
+        leftBumper.onTrue(new RetractIntake(s_Intake));
+        rightBumper.onTrue(new ExtendIntakeFull(s_Intake));
+        rightTriggerPressed.whileTrue(
+                new RequestSpindexerVelocity(
+                        s_Spindexer,
+                        Math.abs(Constants.Spindexer.SPINDEXER_VELOCITY_REV_PER_SEC)));
+        leftTriggerPressed.whileTrue(
+                new RequestSpindexerVelocity(
+                        s_Spindexer,
+                        -Math.abs(Constants.Spindexer.SPINDEXER_VELOCITY_REV_PER_SEC)));
+        buttonB.onTrue(new InstantCommand(() -> s_Intake.setExtensionPosition(0)));
+
         buttonX.onTrue(new InstantCommand(() -> {
             s_Intake.stow();
             s_Intake.stopRoller();
@@ -141,10 +170,19 @@ public class RobotContainer {
             buttonA.onTrue(new InstantCommand(
                     () -> robotState.setShuttleOverride(RobotState.ShuttleOverride.FORCE_HUB)));
             buttonA.onFalse(new InstantCommand(
-                    () -> robotState.setShuttleOverride(RobotState.ShuttleOverride.AUTO)));
+                () -> robotState.setShuttleOverride(RobotState.ShuttleOverride.AUTO)));
         } else {
             buttonA.onTrue(new InstantCommand(robotState::cycleShuttleOverride));
         }
+
+        // Manual supervisor mode selections for quick testing of the new command set.
+        buttonY.onTrue(new SetSupervisorMode(supervisor, Supervisor.Mode.SHOOTING));
+        povRight.onTrue(new SetSupervisorMode(supervisor, Supervisor.Mode.POST_SHOOT));
+        povLeft.onTrue(new SetSupervisorMode(supervisor, Supervisor.Mode.EJECTING));
+        // Toggle stowed/idle to manually retract/extend intake regardless of triggers.
+        povDown.onTrue(new ToggleStowedMode(supervisor));
+        // Clear manual override and return to trigger-based control.
+        povUp.onTrue(new ClearSupervisorOverride(supervisor));
     }
 
     private void jogPivot(double direction) {
@@ -157,8 +195,16 @@ public class RobotContainer {
         s_VariableHood.setAngleRadians(s_VariableHood.getAngleRadians() + stepRad * direction);
     }
 
+    private double getRealAxis(int axis, DoubleSupplier mappedAxis) {
+        double mappedValue = mappedAxis.getAsDouble();
+        double rawValue = driver.getHID().getRawAxis(axis);
+        return Math.abs(mappedValue) > 1e-3 ? mappedValue : rawValue;
+    }
+
     private double getAxis(int simAxis, DoubleSupplier realAxis) {
-        return RobotBase.isSimulation() ? driver.getHID().getRawAxis(simAxis) : realAxis.getAsDouble();
+        return RobotBase.isSimulation()
+                ? driver.getHID().getRawAxis(simAxis)
+                : getRealAxis(simAxis, realAxis);
     }
 
     private double getLeftX() {
@@ -189,6 +235,10 @@ public class RobotContainer {
     public Command getAutonomousCommand() {
         // An ExampleCommand will run in autonomous
         return new exampleAuto(s_Swerve);
+    }
+
+    public RobotState getRobotState() {
+        return robotState;
     }
 
     public Swerve getSwerve() {

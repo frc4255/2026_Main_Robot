@@ -4,6 +4,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.DoubleSupplier;
 
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import frc.robot.TestModeUtil;
 import frc.robot.Swerve.Swerve;
 import frc.robot.subsystems.Intake.Intake;
 import frc.robot.subsystems.Shooter.Flywheel.Flywheel;
@@ -15,7 +16,7 @@ import frc.robot.subsystems.LEDs.LEDs;
 import org.littletonrobotics.junction.Logger;
 
 public class Supervisor extends SubsystemBase {
-    public enum Mode { IDLE, INTAKING, SHOOTING, EJECTING, POST_SHOOT, STOWED }
+    public enum Mode { IDLE, INTAKING, SHOOTING, EJECTING, POST_SHOOT, STOWED, DONOTHING }
 
     private final Swerve drive;
     private final Intake intake;
@@ -35,7 +36,8 @@ public class Supervisor extends SubsystemBase {
     private boolean stowToggleLatched = false;
     private boolean shuttleLatched = false;
     private boolean stowed = false;
-    private Mode currentMode = Mode.IDLE;
+    private Mode currentMode = Mode.DONOTHING;
+    private boolean manualOverride = false;
 
     public Supervisor(
             Swerve drive,
@@ -68,7 +70,13 @@ public class Supervisor extends SubsystemBase {
 
     @Override
     public void periodic() {
+        if (TestModeUtil.isRealTest()) {
+            stopAllForTest();
+            return;
+        }
+
         updateMode();
+        robotState.setSupervisorMode(currentMode);
 
         switch (currentMode) {
             case INTAKING -> handleIntaking();
@@ -77,6 +85,7 @@ public class Supervisor extends SubsystemBase {
             case POST_SHOOT -> handlePostShoot();
             case STOWED -> handleStowed();
             case IDLE -> handleIdle();
+            case DONOTHING -> handleDoingNothing();
         }
 
         updateLEDs();
@@ -84,6 +93,9 @@ public class Supervisor extends SubsystemBase {
     }
 
     private void updateMode() {
+        if (manualOverride) {
+            return;
+        }
         double rightTrigger = rightTriggerSupplier.getAsDouble();
         double leftTrigger = leftTriggerSupplier.getAsDouble();
         boolean ejecting = ejectSupplier.getAsBoolean();
@@ -130,7 +142,7 @@ public class Supervisor extends SubsystemBase {
             return;
         }
 
-        currentMode = Mode.IDLE;
+        currentMode = Mode.DONOTHING;
     }
 
     private void handleIdle() {
@@ -145,6 +157,9 @@ public class Supervisor extends SubsystemBase {
         } else {
             flywheel.stop();
         }
+    }
+
+    private void handleDoingNothing() {
     }
 
     private void handleIntaking() {
@@ -183,6 +198,26 @@ public class Supervisor extends SubsystemBase {
         }
     }
 
+    public void setMode(Mode mode) {
+        currentMode = mode;
+        stowed = mode == Mode.STOWED;
+        manualOverride = true;
+    }
+
+    public Mode getMode() {
+        return currentMode;
+    }
+
+    /** Clear manual override so trigger-based updates resume. */
+    public void clearOverride() {
+        manualOverride = false;
+    }
+
+    /** Manual overrides are sticky until cleared. */
+    public boolean isManualOverride() {
+        return manualOverride;
+    }
+
     private void handleStowed() {
         intake.stow();
         spindexer.goToIndexedPosition();
@@ -213,5 +248,21 @@ public class Supervisor extends SubsystemBase {
         }
 
         leds.setState(state);
+    }
+
+    private void stopAllForTest() {
+        intake.stopExtension();
+        intake.stopRoller();
+        spindexer.stopSpindexer();
+        hood.stop();
+        flywheel.stop();
+        turret.stop();
+        leds.setState(LEDState.DISABLED);
+        robotState.setSupervisorMode(Mode.DONOTHING);
+        currentMode = Mode.DONOTHING;
+        manualOverride = false;
+        stowed = false;
+        stowToggleLatched = false;
+        shuttleLatched = false;
     }
 }
