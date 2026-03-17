@@ -5,7 +5,7 @@ import java.util.function.DoubleSupplier;
 import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.subsystems.Shooter.Pivot.Pivot;
 
-/** ProfiledPID to angle command for the turret pivot. */
+/** PID to angle command for the turret pivot. */
 public class SetTurretAngle extends Command {
     private final Pivot pivot;
     private final DoubleSupplier angleSupplierRad;

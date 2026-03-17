@@ -3,11 +3,10 @@ package frc.robot.subsystems.Shooter.Pivot;
 import java.util.function.Supplier;
 
 import edu.wpi.first.math.MathUtil;
-import edu.wpi.first.math.controller.ProfiledPIDController;
+import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.controller.SimpleMotorFeedforward;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
-import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.sim.SimConstants;
@@ -19,7 +18,7 @@ public class Pivot extends SubsystemBase {
     private final PivotIO io;
     private final PivotIOInputsAutoLogged inputs = new PivotIOInputsAutoLogged();
 
-    private final ProfiledPIDController controller;
+    private final PIDController controller;
 
     private final SimpleMotorFeedforward feedforward;
     private double goalVelocityFeedforwardRadPerSec = 0.0;
@@ -43,13 +42,7 @@ public class Pivot extends SubsystemBase {
         double kI = isReal ? ShooterConstants.Pivot.PIVOT_kI : SimConstants.Tuning.Pivot.PIVOT_kI;
         double kD = isReal ? ShooterConstants.Pivot.PIVOT_kD : SimConstants.Tuning.Pivot.PIVOT_kD;
 
-        controller = new ProfiledPIDController(
-                kP,
-                kI,
-                kD,
-                new TrapezoidProfile.Constraints(
-                        ShooterConstants.Pivot.PIVOT_MAX_VELOCITY_RAD_PER_SEC,
-                        ShooterConstants.Pivot.PIVOT_MAX_ACCELERATION_RAD_PER_SEC_SQ));
+        controller = new PIDController(kP, kI, kD);
 
         double kS = isReal
                 ? ShooterConstants.Pivot.PIVOT_FEEDFORWARD_kS
@@ -71,7 +64,7 @@ public class Pivot extends SubsystemBase {
         }
 
         controller.setTolerance(ShooterConstants.Pivot.PIVOT_POSITION_TOLERANCE_RAD);
-        controller.setGoal(0.0);
+        controller.setSetpoint(0.0);
     }
 
     public void setGoalDegrees(double angleDeg) {
@@ -90,7 +83,6 @@ public class Pivot extends SubsystemBase {
     private void setGoalInternal(double angleRad, double velocityFeedforwardRadPerSec, double referenceAngleRad) {
         goalAngleRad = clampToLimits(angleRad, referenceAngleRad);
         goalVelocityFeedforwardRadPerSec = velocityFeedforwardRadPerSec;
-        controller.setGoal(goalAngleRad);
         goalInitialized = true;
     }
 
@@ -101,11 +93,11 @@ public class Pivot extends SubsystemBase {
     }
 
     public void resetPositionRadians(double positionRad) {
-        goalAngleRad = positionRad;
-        controller.reset(positionRad);
-        controller.setGoal(positionRad);
+        goalAngleRad = clampToLimits(positionRad, positionRad);
+        controller.reset();
+        controller.setSetpoint(goalAngleRad);
         goalInitialized = true;
-        io.resetPositionRadians(positionRad);
+        io.resetPositionRadians(goalAngleRad);
     }
 
     public double getAbsoluteEncoderRotations() {
@@ -118,7 +110,7 @@ public class Pivot extends SubsystemBase {
     }
 
     public boolean atGoal() {
-        return controller.atGoal();
+        return controller.atSetpoint();
     }
 
     public double getAngleRadians() {
@@ -151,22 +143,20 @@ public class Pivot extends SubsystemBase {
     private void runController() {
         if (!goalInitialized) {
             goalAngleRad = clampToLimits(inputs.positionRad, inputs.positionRad);
-            controller.reset(goalAngleRad);
-            controller.setGoal(goalAngleRad);
+            controller.reset();
+            controller.setSetpoint(goalAngleRad);
             goalInitialized = true;
         }
 
-        controller.setGoal(goalAngleRad);
-        double pidOutput = controller.calculate(inputs.positionRad);
-        TrapezoidProfile.State setpoint = controller.getSetpoint();
+        double pidOutput = controller.calculate(inputs.positionRad, goalAngleRad);
         double ffVolts = feedforward.calculate(goalVelocityFeedforwardRadPerSec);
         double volts = MathUtil.clamp(pidOutput + ffVolts, -12.0, 12.0);
 
         io.setVoltage(volts);
 
         Logger.recordOutput("Pivot/GoalRad", goalAngleRad);
-        Logger.recordOutput("Pivot/ControllerSetpointRad", setpoint.position);
-        Logger.recordOutput("Pivot/ControllerSetpointVelRadPerSec", setpoint.velocity);
+        Logger.recordOutput("Pivot/ControllerSetpointRad", controller.getSetpoint());
+        Logger.recordOutput("Pivot/PIDPositionErrorRad", goalAngleRad - inputs.positionRad);
         Logger.recordOutput("Pivot/VelocityFeedforwardRadPerSec", goalVelocityFeedforwardRadPerSec);
         Logger.recordOutput("Pivot/AppliedVolts", volts);
     }
