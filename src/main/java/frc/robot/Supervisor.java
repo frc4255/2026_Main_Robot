@@ -162,6 +162,7 @@ public class Supervisor extends SubsystemBase {
     }
 
     private void handleDoingNothing() {
+        //Hi other programmers, don't touch this. It literally is just doing nothing.
     }
 
     private void handleIntaking() {
