@@ -96,8 +96,10 @@ public class Supervisor extends SubsystemBase {
         if (manualOverride) {
             return;
         }
-        double rightTrigger = rightTriggerSupplier.getAsDouble();
-        double leftTrigger = leftTriggerSupplier.getAsDouble();
+        // Trigger-driven supervisor transitions are disabled for now so left/right triggers
+        // only drive the direct RequestSpindexerVelocity bindings in RobotContainer.
+        // double rightTrigger = rightTriggerSupplier.getAsDouble();
+        // double leftTrigger = leftTriggerSupplier.getAsDouble();
         boolean ejecting = ejectSupplier.getAsBoolean();
 
         boolean shuttlePressed = shuttleOverrideSupplier.getAsBoolean();
@@ -122,20 +124,20 @@ public class Supervisor extends SubsystemBase {
             return;
         }
 
-        if (currentMode == Mode.SHOOTING && leftTrigger < Constants.DRIVER_TRIGGER_THRESHOLD) {
-            currentMode = Mode.POST_SHOOT;
-            return;
-        }
+        // if (currentMode == Mode.SHOOTING && leftTrigger < Constants.DRIVER_TRIGGER_THRESHOLD) {
+        //     currentMode = Mode.POST_SHOOT;
+        //     return;
+        // }
 
-        if (leftTrigger >= Constants.DRIVER_TRIGGER_THRESHOLD) {
-            currentMode = Mode.SHOOTING;
-            return;
-        }
+        // if (leftTrigger >= Constants.DRIVER_TRIGGER_THRESHOLD) {
+        //     currentMode = Mode.SHOOTING;
+        //     return;
+        // }
 
-        if (rightTrigger >= Constants.DRIVER_TRIGGER_THRESHOLD) {
-            currentMode = Mode.INTAKING;
-            return;
-        }
+        // if (rightTrigger >= Constants.DRIVER_TRIGGER_THRESHOLD) {
+        //     currentMode = Mode.INTAKING;
+        //     return;
+        // }
 
         if (currentMode == Mode.POST_SHOOT) {
             // handled in handler until complete

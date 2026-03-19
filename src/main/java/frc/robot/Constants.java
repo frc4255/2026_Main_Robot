@@ -220,7 +220,7 @@ public final class Constants {
         public static final double EXTENSION_kP = 1 / RACK_METERS_PER_MOTOR_ROTATION; // TODO tune
         public static final double EXTENSION_kI = 0.01 / RACK_METERS_PER_MOTOR_ROTATION; // TODO tune
         public static final double EXTENSION_kD = 0.0 / RACK_METERS_PER_MOTOR_ROTATION; // TODO tune
-        public static final double INTAKE_SPEED = -1; //TODO TUNE
+        public static final double INTAKE_SPEED = 1; //TODO TUNE
         public static final double EXTENSION_kS = 1; //TODO TUNE
         public static final double EXTENSION_kV = 1 / RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
         public static final double EXTENSION_kA = 0.0 / RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
@@ -236,13 +236,13 @@ public final class Constants {
     }
 
     public static final class Spindexer {
-        public static final int SPINDEXER_MOTOR_ID_0 = 21;
-        public static final int SPINDEXER_MOTOR_ID_1 = 22;
+        public static final int SPINDEXER_MOTOR_ID_0 = 20;
+        public static final int SPINDEXER_MOTOR_ID_1 = 21;
         public static final double ROLLER_SPEED = 0.5; //TODO TUNE
         private static final double TWO_PI = 2.0 * Math.PI;
 
         /** Nominal spindexer command velocity in motor rotations per second. */
-        public static final double SPINDEXER_VELOCITY_REV_PER_SEC = 1; //TODO TUNE
+        public static final double SPINDEXER_VELOCITY_REV_PER_SEC = 3; //TODO TUNE
         /** Indexed safe position in motor rotations. */
         public static final double SPINDEXER_INDEX_POSITION_ROTATIONS = 0.0; // indexed safe position
         /** Velocity constraint in motor rotations per second. */
@@ -254,9 +254,14 @@ public final class Constants {
         /** Position tolerance in motor rotations. */
         public static final double SPINDEXER_POSITION_TOLERANCE_ROTATIONS = 10.0; //TODO TUNE
         /** PID gains use internal rad/s units. */
-        public static final double SPINDEXER_kP = 0.01 / TWO_PI; //TODO TUNE
+        public static final double SPINDEXER_kP = 0.5 / TWO_PI; //TODO TUNE
         public static final double SPINDEXER_kI = 0.0; //TODO TUNE
         public static final double SPINDEXER_kD = 0.0; //TODO TUNE
+        /** Feedforward gains use internal rad/s units. */
+        public static final double SPINDEXER_kS = 1; //TODO TUNE
+        public static final double SPINDEXER_kV =
+                8.0 / Units.rotationsToRadians(SPINDEXER_MAX_VELOCITY_REV_PER_SEC); //TODO TUNE
+        public static final double SPINDEXER_kA = 0.0; //TODO TUNE
         public static final double ROLLER_CURRENT_LIMIT = 20; //TODO TUNE
         public static final double SPINDEXER_CURRENT_LIMIT = 20; //TODO TUNE
         public static final double ROTATE_CURRENT_THRESHOLD = 0.1; //TODO TUNE

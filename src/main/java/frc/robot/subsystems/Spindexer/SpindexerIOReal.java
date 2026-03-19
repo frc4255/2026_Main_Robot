@@ -8,8 +8,8 @@ import edu.wpi.first.math.util.Units;
 import frc.robot.Constants;
 
 public class SpindexerIOReal implements SpindexerIO {
-    private final TalonFX rollerMotor = new TalonFX(Constants.Spindexer.SPINDEXER_MOTOR_ID_0);
-    private final TalonFX spindexerMotor = new TalonFX(Constants.Spindexer.SPINDEXER_MOTOR_ID_1);
+    private final TalonFX rollerMotor = new TalonFX(Constants.Spindexer.SPINDEXER_MOTOR_ID_1);
+    private final TalonFX spindexerMotor = new TalonFX(Constants.Spindexer.SPINDEXER_MOTOR_ID_0);
 
     private final VoltageOut spindexerVoltage = new VoltageOut(0.0);
     private final DutyCycleOut rollerPercent = new DutyCycleOut(0.0);

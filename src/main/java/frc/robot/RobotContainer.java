@@ -11,6 +11,7 @@ import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.InstantCommand;
+import edu.wpi.first.wpilibj2.command.ParallelCommandGroup;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.Swerve.Swerve;
 import frc.robot.autos.*;
@@ -22,6 +23,7 @@ import frc.robot.commands.Supervisor.SetSupervisorMode;
 import frc.robot.commands.Supervisor.ToggleStowedMode;
 import frc.robot.commands.Intake.*;
 import frc.robot.commands.Spindexer.RequestSpindexerVelocity;
+import frc.robot.commands.Spindexer.RunSpindexerForward;
 import frc.robot.sim.SimConstants;
 import frc.robot.subsystems.Intake.Intake;
 import frc.robot.subsystems.Shooter.Flywheel.Flywheel;
@@ -144,18 +146,31 @@ public class RobotContainer {
         /* Driver Buttons */
         zeroGyro.onTrue(new InstantCommand(() -> s_Swerve.zeroHeading()));
 
+        buttonY.onTrue(new InstantCommand(() -> s_Intake.intakeFuel()));
+        buttonX.onTrue(new InstantCommand(() -> s_Intake.stopRoller()));
+
         leftBumper.onTrue(new RetractIntake(s_Intake));
         rightBumper.onTrue(new ExtendIntakeFull(s_Intake));
         rightTriggerPressed.whileTrue(
-                new RequestSpindexerVelocity(
+                new ParallelCommandGroup(
+                    new RequestSpindexerVelocity(
                         s_Spindexer,
-                        Math.abs(Constants.Spindexer.SPINDEXER_VELOCITY_REV_PER_SEC)));
+                        Math.abs(Constants.Spindexer.SPINDEXER_VELOCITY_REV_PER_SEC)),
+                    new InstantCommand(() -> s_Spindexer.runRoller())
+                    )
+                );
         leftTriggerPressed.whileTrue(
+            new ParallelCommandGroup(
                 new RequestSpindexerVelocity(
                         s_Spindexer,
-                        -Math.abs(Constants.Spindexer.SPINDEXER_VELOCITY_REV_PER_SEC)));
+                        -Math.abs(Constants.Spindexer.SPINDEXER_VELOCITY_REV_PER_SEC)),
+                new InstantCommand(() -> s_Spindexer.stopRoller())
+                    )
+                );
+
         buttonB.onTrue(new InstantCommand(() -> s_Intake.setExtensionPosition(0)));
 
+        /*
         buttonX.onTrue(new InstantCommand(() -> {
             s_Intake.stow();
             s_Intake.stopRoller();
@@ -165,7 +180,7 @@ public class RobotContainer {
             s_Flywheel.Idle();
             s_Flywheel.stop();
         }, s_Intake, s_Spindexer, s_Pivot, s_VariableHood, s_Flywheel));
-
+        */
         if (RobotBase.isSimulation()) {
             buttonA.onTrue(new InstantCommand(
                     () -> robotState.setShuttleOverride(RobotState.ShuttleOverride.FORCE_HUB)));
@@ -176,7 +191,8 @@ public class RobotContainer {
         }
 
         // Manual supervisor mode selections for quick testing of the new command set.
-        buttonY.onTrue(new SetSupervisorMode(supervisor, Supervisor.Mode.SHOOTING));
+
+        //buttonY.onTrue(new SetSupervisorMode(supervisor, Supervisor.Mode.SHOOTING));
         povRight.onTrue(new SetSupervisorMode(supervisor, Supervisor.Mode.POST_SHOOT));
         povLeft.onTrue(new SetSupervisorMode(supervisor, Supervisor.Mode.EJECTING));
         // Toggle stowed/idle to manually retract/extend intake regardless of triggers.

@@ -2,6 +2,7 @@ package frc.robot.subsystems.Spindexer;
 
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.ProfiledPIDController;
+import edu.wpi.first.math.controller.SimpleMotorFeedforward;
 import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.math.util.Units;
 import edu.wpi.first.wpilibj.RobotBase;
@@ -15,6 +16,7 @@ public class Spindexer extends SubsystemBase {
     private final SpindexerIOInputsAutoLogged inputs = new SpindexerIOInputsAutoLogged();
 
     private final ProfiledPIDController spindexerVelocityPID;
+    private final SimpleMotorFeedforward spindexerVelocityFF;
     private double spindexerVelocityGoalRadPerSec;
 
     public Spindexer() {
@@ -33,6 +35,10 @@ public class Spindexer extends SubsystemBase {
                         Units.rotationsToRadians(Constants.Spindexer.SPINDEXER_MAX_ACCELERATION_REV_PER_SEC_SQ)));
         spindexerVelocityPID.setTolerance(
                 Units.rotationsToRadians(Constants.Spindexer.SPINDEXER_VELOCITY_TOLERANCE_REV_PER_SEC));
+        spindexerVelocityFF = new SimpleMotorFeedforward(
+                Constants.Spindexer.SPINDEXER_kS,
+                Constants.Spindexer.SPINDEXER_kV,
+                Constants.Spindexer.SPINDEXER_kA);
         spindexerVelocityGoalRadPerSec = 0.0;
         spindexerVelocityPID.reset(0.0);
     }
@@ -106,7 +112,8 @@ public class Spindexer extends SubsystemBase {
         Logger.processInputs("Spindexer", inputs);
 
         double pidOutput = spindexerVelocityPID.calculate(getSpindexerVelocityRadPerSec());
-        double volts = MathUtil.clamp(pidOutput, -12.0, 12.0);
+        double ffOutput = spindexerVelocityFF.calculate(spindexerVelocityPID.getSetpoint().position);
+        double volts = MathUtil.clamp(pidOutput + ffOutput, -12.0, 12.0);
         io.setSpindexerVoltage(volts);
 
         Logger.recordOutput("Spindexer/SpindexerVelocityRadPerSec", getSpindexerVelocityRadPerSec());
@@ -115,6 +122,8 @@ public class Spindexer extends SubsystemBase {
         Logger.recordOutput(
                 "Spindexer/SpindexerVelocityGoalRotPerSec",
                 Units.radiansToRotations(spindexerVelocityGoalRadPerSec));
+        Logger.recordOutput("Spindexer/SpindexerPidVolts", pidOutput);
+        Logger.recordOutput("Spindexer/SpindexerFeedforwardVolts", ffOutput);
         Logger.recordOutput("Spindexer/SpindexerVoltage", volts);
         Logger.recordOutput("Spindexer/SpindexerPositionRotations", inputs.spindexerPositionRotations);
         Logger.recordOutput("Spindexer/RollerCurrent", inputs.rollerCurrentAmps);
