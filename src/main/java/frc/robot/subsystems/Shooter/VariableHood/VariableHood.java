@@ -1,14 +1,10 @@
 package frc.robot.subsystems.Shooter.VariableHood;
 
-import java.util.function.Supplier;
-
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.controller.SimpleMotorFeedforward;
-import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
-import frc.robot.StateManager.RobotStateMachine;
 import frc.robot.TestModeUtil;
 import frc.robot.sim.SimConstants;
 import frc.robot.subsystems.Shooter.ShooterConstants;
@@ -26,21 +22,15 @@ public class VariableHood extends SubsystemBase {
     private final PIDController pid;
     private final SimpleMotorFeedforward ff;
 
-    private final Supplier<RobotStateMachine> stateMachineSupplier;
-    private final Supplier<Pose2d> poseSupplier;
-
     private double angleRequestRad = 0.0;
     private boolean isZeroed = false;
 
-    public VariableHood(Supplier<RobotStateMachine> stateMachineSupplier, Supplier<Pose2d> poseSupplier) {
-        this(RobotBase.isReal() ? new VariableHoodIOReal() : new VariableHoodIOSim(),
-                stateMachineSupplier, poseSupplier);
+    public VariableHood() {
+        this(RobotBase.isReal() ? new VariableHoodIOReal() : new VariableHoodIOSim());
     }
 
-    public VariableHood(VariableHoodIO io, Supplier<RobotStateMachine> stateMachineSupplier, Supplier<Pose2d> poseSupplier) {
+    public VariableHood(VariableHoodIO io) {
         this.io = io;
-        this.stateMachineSupplier = stateMachineSupplier;
-        this.poseSupplier = poseSupplier;
 
         boolean isReal = RobotBase.isReal();
         double kP = isReal
@@ -125,12 +115,7 @@ public class VariableHood extends SubsystemBase {
             return;
         }
 
-        // Placeholder: choose behavior by state machine if needed later
-        switch (stateMachineSupplier.get()) {
-            default:
-                controlToSetpoint(angleRequestRad);
-                break;
-        }
+        controlToSetpoint(angleRequestRad);
 
         if (Math.abs(inputs.positionRad) < Math.toRadians(1.0)) {
             isZeroed = true;

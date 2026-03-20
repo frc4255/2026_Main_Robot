@@ -92,11 +92,9 @@ public class RobotContainer {
     private final VisionSubsystem s_VisionSubystem = new VisionSubsystem(
             new Camera[]{rightFrontCam, leftFrontCam, rightRearCam, leftRearCam});
 
-    private final StateManager stateManager = new StateManager();
-
     private final Swerve s_Swerve = new Swerve(s_VisionSubystem);
-    private final Flywheel s_Flywheel = new Flywheel(stateManager::getCurrentState, s_Swerve::getPose);
-    private final VariableHood s_VariableHood = new VariableHood(stateManager::getCurrentState, s_Swerve::getPose);
+    private final Flywheel s_Flywheel = new Flywheel();
+    private final VariableHood s_VariableHood = new VariableHood();
     private final Pivot s_Pivot = new Pivot(s_Swerve::getPose);
     private final Intake s_Intake = new Intake();
     private final Spindexer s_Spindexer = new Spindexer();
