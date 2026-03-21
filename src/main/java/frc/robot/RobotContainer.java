@@ -29,7 +29,7 @@ import frc.robot.commands.Spindexer.RunSpindexerForward;
 import frc.robot.sim.SimConstants;
 import frc.robot.subsystems.Intake.Intake;
 import frc.robot.subsystems.Shooter.Flywheel.Flywheel;
-import frc.robot.subsystems.Shooter.Pivot.Pivot;
+import frc.robot.subsystems.Shooter.Turret.Turret;
 import frc.robot.subsystems.Shooter.VariableHood.VariableHood;
 import frc.robot.subsystems.Spindexer.Spindexer;
 import frc.robot.subsystems.Vision.Camera;
@@ -93,7 +93,7 @@ public class RobotContainer {
     private final Swerve s_Swerve = new Swerve(s_VisionSubystem);
     private final Flywheel s_Flywheel = new Flywheel();
     private final VariableHood s_VariableHood = new VariableHood();
-    private final Pivot s_Pivot = new Pivot(s_Swerve::getPose);
+    private final Turret s_Turret = new Turret(s_Swerve::getPose);
     private final Intake s_Intake = new Intake();
     private final Spindexer s_Spindexer = new Spindexer();
     private final LEDs s_LEDs = new LEDs();
@@ -107,7 +107,7 @@ public class RobotContainer {
             s_Swerve,
             s_Intake,
             s_Spindexer,
-            s_Pivot,
+            s_Turret,
             s_VariableHood,
             s_Flywheel,
             s_LEDs,
@@ -131,7 +131,7 @@ public class RobotContainer {
             )
         );
         s_Swerve.bindRobotState(robotState);
-        s_Pivot.setDefaultCommand(new AutoAimTurret(s_Pivot, robotState, s_Swerve::getGyroYaw));
+        s_Turret.setDefaultCommand(new AutoAimTurret(s_Turret, robotState, s_Swerve::getGyroYaw));
         s_LEDs.setDefaultCommand(new UpdateLEDState(s_LEDs, robotState));
 
         // Configure the button bindings
@@ -262,8 +262,8 @@ public class RobotContainer {
         return s_VariableHood;
     }
 
-    public Pivot getPivot() {
-        return s_Pivot;
+    public Turret getTurret() {
+        return s_Turret;
     }
 
     public Intake getIntake() {

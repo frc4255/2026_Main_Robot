@@ -7,28 +7,28 @@ import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.RobotState;
-import frc.robot.subsystems.Shooter.Pivot.Pivot;
+import frc.robot.subsystems.Shooter.Turret.Turret;
 
 /** Default command to keep the turret pointed at the active target with velocity lead. */
 public class AutoAimTurret extends Command {
-    private final Pivot pivot;
+    private final Turret turret;
     private final RobotState robotState;
     private final Supplier<Rotation2d> headingSupplier;
     private double lastTimestamp = Timer.getFPGATimestamp();
     private double lastHeadingRad = 0.0;
 
-    public AutoAimTurret(Pivot pivot, RobotState robotState, Supplier<Rotation2d> headingSupplier) {
-        this.pivot = pivot;
+    public AutoAimTurret(Turret turret, RobotState robotState, Supplier<Rotation2d> headingSupplier) {
+        this.turret = turret;
         this.robotState = robotState;
         this.headingSupplier = headingSupplier;
-        addRequirements(pivot);
+        addRequirements(turret);
     }
 
     @Override
     public void initialize() {
         lastTimestamp = Timer.getFPGATimestamp();
         lastHeadingRad = headingSupplier.get().getRadians();
-        robotState.resetTurretGoal(pivot.getAngleRadians(), headingSupplier.get());
+        robotState.resetTurretGoal(turret.getAngleRadians(), headingSupplier.get());
     }
 
     @Override
@@ -48,11 +48,11 @@ public class AutoAimTurret extends Command {
         RobotState.TurretControlOutput control = robotState.calculateTurretControl(
                 headingSupplier.get(),
                 robotAngularRate,
-                pivot.getAngleRadians(),
-                pivot.getVelocityRadPerSec(),
+                turret.getAngleRadians(),
+                turret.getVelocityRadPerSec(),
                 dt);
 
-        pivot.setGoalRadians(control.goalRobotRad(), control.velocityFeedforwardRadPerSec());
+        turret.setGoalRadians(control.goalRobotRad(), control.velocityFeedforwardRadPerSec());
     }
 
     @Override

@@ -1,9 +1,9 @@
-package frc.robot.subsystems.Shooter.Pivot;
+package frc.robot.subsystems.Shooter.Turret;
 
 import org.littletonrobotics.junction.LogTable;
 import org.littletonrobotics.junction.inputs.LoggableInputs;
 
-public class PivotIOInputsAutoLogged extends PivotIO.PivotIOInputs implements LoggableInputs {
+public class TurretIOInputsAutoLogged extends TurretIO.TurretIOInputs implements LoggableInputs {
     @Override
     public void toLog(LogTable table) {
         table.put("positionRad", positionRad);

@@ -1,4 +1,4 @@
-package frc.robot.subsystems.Shooter.Pivot;
+package frc.robot.subsystems.Shooter.Turret;
 
 import com.ctre.phoenix6.controls.DutyCycleOut;
 import com.ctre.phoenix6.controls.VoltageOut;
@@ -13,16 +13,16 @@ import frc.robot.subsystems.Shooter.ShooterConstants;
  *
  * <p><b>Startup requirement:</b> The TalonFX integrated encoder is relative — it tracks position
  * from wherever the motor shaft was when {@code setPosition()} was last called. The constructor
- * calls {@code pivotMotor.setPosition(0.0)}, which defines the turret's current physical position
+ * calls {@code turretMotor.setPosition(0.0)}, which defines the turret's current physical position
  * as zero. <b>The turret MUST be manually positioned at its mechanical zero (forward-facing) before
  * the robot is powered on.</b> Failure to do so will cause all auto-aim setpoints to be offset
  * by the startup error.
  */
-public class PivotIOReal implements PivotIO {
+public class TurretIOReal implements TurretIO {
     private static final double TWO_PI = 2.0 * Math.PI;
 
-    private final TalonFX pivotMotor =
-            new TalonFX(ShooterConstants.Pivot.PIVOT_MOTOR_ID, ShooterConstants.CANBUS);
+    private final TalonFX turretMotor =
+            new TalonFX(ShooterConstants.Turret.TURRET_MOTOR_ID, ShooterConstants.CANBUS);
 
     private final VoltageOut voltageRequest = new VoltageOut(0.0);
     private final DutyCycleOut dutyCycleRequest = new DutyCycleOut(0.0);
@@ -31,15 +31,15 @@ public class PivotIOReal implements PivotIO {
     private double lastVelocityRadPerSec = 0.0;
     private double lastTimestamp = Timer.getFPGATimestamp();
 
-    public PivotIOReal() {
-        pivotMotor.setNeutralMode(NeutralModeValue.Coast);
+    public TurretIOReal() {
+        turretMotor.setNeutralMode(NeutralModeValue.Coast);
         // Zero the encoder at startup. The turret must be at its mechanical zero position
         // (forward-facing) when the robot is powered on — see class Javadoc.
-        pivotMotor.setPosition(0.0);
+        turretMotor.setPosition(0.0);
     }
 
     @Override
-    public void updateInputs(PivotIOInputs inputs) {
+    public void updateInputs(TurretIOInputs inputs) {
         double now = Timer.getFPGATimestamp();
         double dt = now - lastTimestamp;
         if (dt <= 0.0 || dt > 0.25) {
@@ -47,14 +47,14 @@ public class PivotIOReal implements PivotIO {
         }
         lastTimestamp = now;
 
-        double motorRotations = pivotMotor.getPosition().getValueAsDouble();
-        double measuredPositionRad = (motorRotations / ShooterConstants.Pivot.ENCODER0_GEAR_RATIO) * TWO_PI;
+        double motorRotations = turretMotor.getPosition().getValueAsDouble();
+        double measuredPositionRad = (motorRotations / ShooterConstants.Turret.TURRET_ENCODER_GEAR_RATIO) * TWO_PI;
 
-        if (ShooterConstants.Pivot.MAX_ANGLE_RAD > ShooterConstants.Pivot.MIN_ANGLE_RAD) {
+        if (ShooterConstants.Turret.MAX_ANGLE_RAD > ShooterConstants.Turret.MIN_ANGLE_RAD) {
             measuredPositionRad = MathUtil.clamp(
                     measuredPositionRad,
-                    ShooterConstants.Pivot.MIN_ANGLE_RAD,
-                    ShooterConstants.Pivot.MAX_ANGLE_RAD);
+                    ShooterConstants.Turret.MIN_ANGLE_RAD,
+                    ShooterConstants.Turret.MAX_ANGLE_RAD);
         }
 
         double velocityRadPerSec = lastVelocityRadPerSec;
@@ -67,8 +67,8 @@ public class PivotIOReal implements PivotIO {
         inputs.positionRad = measuredPositionRad;
         inputs.velocityRadPerSec = velocityRadPerSec;
         inputs.accelerationRadPerSecSq = accelerationRadPerSecSq;
-        inputs.appliedVolts = pivotMotor.getMotorVoltage().getValueAsDouble();
-        inputs.currentAmps = pivotMotor.getStatorCurrent().getValueAsDouble();
+        inputs.appliedVolts = turretMotor.getMotorVoltage().getValueAsDouble();
+        inputs.currentAmps = turretMotor.getStatorCurrent().getValueAsDouble();
         inputs.motorPositionRotations = motorRotations;
 
         lastPositionRad = measuredPositionRad;
@@ -77,24 +77,24 @@ public class PivotIOReal implements PivotIO {
 
     @Override
     public void setVoltage(double volts) {
-        pivotMotor.setControl(voltageRequest.withOutput(volts));
+        turretMotor.setControl(voltageRequest.withOutput(volts));
     }
 
     @Override
     public void runOpenLoop(double percent) {
         dutyCycleRequest.Output = percent;
-        pivotMotor.setControl(dutyCycleRequest);
+        turretMotor.setControl(dutyCycleRequest);
     }
 
     @Override
     public void stop() {
-        pivotMotor.stopMotor();
+        turretMotor.stopMotor();
     }
 
     @Override
     public void resetPositionRadians(double positionRadians) {
-        double targetRotations = (positionRadians / TWO_PI) * ShooterConstants.Pivot.ENCODER0_GEAR_RATIO;
-        pivotMotor.setPosition(targetRotations);
+        double targetRotations = (positionRadians / TWO_PI) * ShooterConstants.Turret.TURRET_ENCODER_GEAR_RATIO;
+        turretMotor.setPosition(targetRotations);
         lastPositionRad = positionRadians;
         lastVelocityRadPerSec = 0.0;
     }

@@ -3,34 +3,34 @@ package frc.robot.commands.Combined;
 import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.subsystems.Shooter.Flywheel.*;
 import frc.robot.subsystems.Spindexer.*;
-import frc.robot.subsystems.Shooter.Pivot.*;
+import frc.robot.subsystems.Shooter.Turret.Turret;
 
 public class Shoot extends Command {
 
     private final Flywheel m_flywheel;
     private final Spindexer m_spindexer;
-    private final Pivot m_pivot;
+    private final Turret m_turret;
 
     private final double targetRPM;
     private final double targetAngle;
 
     private static final double RPM_TOLERANCE = 100.0;
 
-    public Shoot(Flywheel flywheel, Spindexer spindexer, Pivot pivot, double targetRPM, double targetAngle) {
+    public Shoot(Flywheel flywheel, Spindexer spindexer, Turret turret, double targetRPM, double targetAngle) {
 
         m_flywheel = flywheel;
         m_spindexer = spindexer;
-        m_pivot = pivot;
+        m_turret = turret;
         this.targetRPM = targetRPM;
         this.targetAngle = targetAngle;
 
-        addRequirements(flywheel, spindexer, pivot);
+        addRequirements(flywheel, spindexer, turret);
     }
 
     @Override
     public void initialize() {
         m_flywheel.shoot();
-        m_pivot.setGoalDegrees(targetAngle);
+        m_turret.setGoalDegrees(targetAngle);
     }
 
     @Override
@@ -38,7 +38,7 @@ public class Shoot extends Command {
         double currentRPM = m_flywheel.getFlywheelRadPerSec();
 
         if (Math.abs(currentRPM - targetRPM) <= RPM_TOLERANCE
-                && m_pivot.atGoal()) {
+                && m_turret.atGoal()) {
             m_spindexer.runSpindexer();
         } else {
             m_spindexer.stopSpindexer();

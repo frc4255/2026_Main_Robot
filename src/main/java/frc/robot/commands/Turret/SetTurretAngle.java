@@ -3,26 +3,26 @@ package frc.robot.commands.Turret;
 import java.util.function.DoubleSupplier;
 
 import edu.wpi.first.wpilibj2.command.Command;
-import frc.robot.subsystems.Shooter.Pivot.Pivot;
+import frc.robot.subsystems.Shooter.Turret.Turret;
 
 /** PID to angle command for the turret pivot. */
 public class SetTurretAngle extends Command {
-    private final Pivot pivot;
+    private final Turret turret;
     private final DoubleSupplier angleSupplierRad;
 
-    public SetTurretAngle(Pivot pivot, double angleRadians) {
-        this(pivot, () -> angleRadians);
+    public SetTurretAngle(Turret turret, double angleRadians) {
+        this(turret, () -> angleRadians);
     }
 
-    public SetTurretAngle(Pivot pivot, DoubleSupplier angleSupplierRad) {
-        this.pivot = pivot;
+    public SetTurretAngle(Turret turret, DoubleSupplier angleSupplierRad) {
+        this.turret = turret;
         this.angleSupplierRad = angleSupplierRad;
-        addRequirements(pivot);
+        addRequirements(turret);
     }
 
     @Override
     public void execute() {
-        pivot.setGoalRadians(angleSupplierRad.getAsDouble());
+        turret.setGoalRadians(angleSupplierRad.getAsDouble());
     }
 
     @Override

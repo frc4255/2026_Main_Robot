@@ -13,7 +13,7 @@ import frc.robot.Constants;
 import frc.robot.RobotState;
 import frc.robot.subsystems.Intake.Intake;
 import frc.robot.subsystems.Shooter.Flywheel.Flywheel;
-import frc.robot.subsystems.Shooter.Pivot.Pivot;
+import frc.robot.subsystems.Shooter.Turret.Turret;
 import frc.robot.subsystems.Shooter.VariableHood.VariableHood;
 import frc.robot.subsystems.Spindexer.Spindexer;
 
@@ -31,7 +31,7 @@ public class SimVisualizer {
     private static final double EXTENSION_FILTER_RATE_M_PER_SEC =
             SimConstants.IntakeSim.EXTENSION_MAX_VEL_M_PER_SEC;
 
-    private final Pivot pivot;
+    private final Turret turret;
     private final VariableHood hood;
     private final Flywheel flywheel;
     private final Intake intake;
@@ -41,7 +41,7 @@ public class SimVisualizer {
     private final Supplier<Rotation2d> turretFieldYawSupplier;
     private final RobotState robotState;
 
-    private double visualPivotDeg;
+    private double visualTurretDeg;
     private final double visualHoodMinDeg;
     private final double visualHoodMaxDeg;
     private double visualHoodDeg;
@@ -51,7 +51,7 @@ public class SimVisualizer {
     private double lastTimestampSec;
 
     public SimVisualizer(
-            Pivot pivot,
+            Turret turret,
             VariableHood hood,
             Flywheel flywheel,
             Intake intake,
@@ -60,7 +60,7 @@ public class SimVisualizer {
             Supplier<Rotation2d> headingSupplier,
             Supplier<Rotation2d> turretFieldYawSupplier,
             RobotState robotState) {
-        this.pivot = pivot;
+        this.turret = turret;
         this.hood = hood;
         this.flywheel = flywheel;
         this.intake = intake;
@@ -70,7 +70,7 @@ public class SimVisualizer {
         this.turretFieldYawSupplier = turretFieldYawSupplier;
         this.robotState = robotState;
 
-        visualPivotDeg = Math.toDegrees(pivot.getAngleRadians());
+        visualTurretDeg = Math.toDegrees(turret.getAngleRadians());
         visualHoodMinDeg = 0.0;
         visualHoodMaxDeg = HOOD_RANGE_DEG;
         visualHoodDeg = clampHood(0.0);
@@ -89,20 +89,20 @@ public class SimVisualizer {
         lastTimestampSec = now;
 
         updateIntake(dt);
-        updatePivot(dt);
+        updateTurret(dt);
         updateHood(dt);
         updateSpindexer();
 
-        // Turret chain: base at origin, one segment for pivot
+        // Turret chain: base at origin, one segment for turret
         Pose3d[] turretPoses = buildChain(
                 SimConstants.Mechanism3d.SHOOTER_ROOT_X_M,
                 SimConstants.Mechanism3d.SHOOTER_ROOT_Y_M,
                 SimConstants.Mechanism3d.SHOOTER_ROOT_Z_M,
                 0.0,
-                new double[] {SimConstants.Mechanism.SHOOTER_PIVOT_LENGTH_M},
-                new double[] {visualPivotDeg});
+                new double[] {SimConstants.Mechanism.SHOOTER_TURRET_LENGTH_M},
+                new double[] {visualTurretDeg});
 
-        Pose3d[] hoodPoses = buildHoodChain(visualPivotDeg, visualHoodDeg);
+        Pose3d[] hoodPoses = buildHoodChain(visualTurretDeg, visualHoodDeg);
 
         // Intake extension: translate along +X as the trigger is held/released.
         Pose3d[] intakePoses = new Pose3d[] {
@@ -142,7 +142,7 @@ public class SimVisualizer {
         Logger.recordOutput(SimConstants.Mechanism3d.COMPONENTS_TOPIC, componentPoses);
 
         Logger.recordOutput("Sim/Mechanism3d/DebugState",
-                new double[] {visualPivotDeg, visualHoodDeg, spindexerPositionRotations});
+                new double[] {visualTurretDeg, visualHoodDeg, spindexerPositionRotations});
     }
 
     private Pose3d[] buildChain(double rootX, double rootY, double rootZ, double baseYawRad,
@@ -171,18 +171,18 @@ public class SimVisualizer {
         intakeExtensionMeters = clampIntake(intakeExtensionMeters + step);
     }
 
-    private void updatePivot(double dt) {
+    private void updateTurret(double dt) {
         double headingSign = Constants.ShotParameters.TURRET_HEADING_SIGN;
         double robotHeadingRad = headingSupplier.get().getRadians() * headingSign;
         Rotation2d fieldSetpoint = robotState != null ? robotState.getLastTurretFieldSetpoint() : null;
 
-        // Use the ghost/debug field setpoint converted to robot frame; fall back to measured pivot.
+        // Use the ghost/debug field setpoint converted to robot frame; fall back to measured turret.
         double targetVisualRad = (fieldSetpoint != null)
                 ? (fieldSetpoint.getRadians() - robotHeadingRad)
-                : pivot.getAngleRadians();
-        visualPivotDeg = Math.toDegrees(targetVisualRad);
+                : turret.getAngleRadians();
+        visualTurretDeg = Math.toDegrees(targetVisualRad);
 
-        Logger.recordOutput("Sim/Turret/PivotDeg", visualPivotDeg);
+        Logger.recordOutput("Sim/Turret/TurretDeg", visualTurretDeg);
     }
 
     private void updateHood(double dt) {
@@ -198,13 +198,13 @@ public class SimVisualizer {
      * Build a hood joint chain rooted at the turret end. Hood rotates about its edge in the same
      * direction the turret points, and follows the turret rotation.
      */
-    private Pose3d[] buildHoodChain(double pivotDeg, double hoodDeg) {
+    private Pose3d[] buildHoodChain(double turretDeg, double hoodDeg) {
         double rootX = SimConstants.Mechanism3d.SHOOTER_ROOT_X_M;
         double rootY = SimConstants.Mechanism3d.SHOOTER_ROOT_Y_M;
         double rootZ = SimConstants.Mechanism3d.SHOOTER_ROOT_Z_M;
 
         // Turret base orientation
-        Rotation3d pivotRot = new Rotation3d(0.0, 0.0, Math.toRadians(pivotDeg));
+        Rotation3d pivotRot = new Rotation3d(0.0, 0.0, Math.toRadians(turretDeg));
         Rotation3d modelYaw = new Rotation3d(0.0, 0.0,
                 Math.toRadians(SimConstants.Mechanism.HOOD_MODEL_YAW_OFFSET_DEG));
         double axisYawRad = Math.toRadians(SimConstants.Mechanism.HOOD_AXIS_YAW_OFFSET_DEG);

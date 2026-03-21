@@ -1,7 +1,7 @@
 package frc.robot.commands.Turret;
 
 import edu.wpi.first.wpilibj2.command.InstantCommand;
-import frc.robot.subsystems.Shooter.Pivot.Pivot;
+import frc.robot.subsystems.Shooter.Turret.Turret;
 
 /**
  * Zeros the turret encoder at the current physical position.
@@ -12,7 +12,7 @@ import frc.robot.subsystems.Shooter.Pivot.Pivot;
  * subsequent auto-aim setpoints.
  */
 public class ZeroTurretAtCurrentPosition extends InstantCommand {
-    public ZeroTurretAtCurrentPosition(Pivot pivot) {
-        super(pivot::zeroAtCurrentPosition, pivot);
+    public ZeroTurretAtCurrentPosition(Turret turret) {
+        super(turret::zeroAtCurrentPosition, turret);
     }
 }

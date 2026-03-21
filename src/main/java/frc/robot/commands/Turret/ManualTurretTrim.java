@@ -3,25 +3,25 @@ package frc.robot.commands.Turret;
 import java.util.function.DoubleSupplier;
 
 import edu.wpi.first.wpilibj2.command.Command;
-import frc.robot.subsystems.Shooter.Pivot.Pivot;
+import frc.robot.subsystems.Shooter.Turret.Turret;
 
 /** Small incremental offset for manual turret trim. */
 public class ManualTurretTrim extends Command {
-    private final Pivot pivot;
+    private final Turret turret;
     private final DoubleSupplier trimInput;
     private final double stepRadians;
     private double goalRad;
 
-    public ManualTurretTrim(Pivot pivot, DoubleSupplier trimInput, double stepRadians) {
-        this.pivot = pivot;
+    public ManualTurretTrim(Turret turret, DoubleSupplier trimInput, double stepRadians) {
+        this.turret = turret;
         this.trimInput = trimInput;
         this.stepRadians = stepRadians;
-        addRequirements(pivot);
+        addRequirements(turret);
     }
 
     @Override
     public void initialize() {
-        goalRad = pivot.getAngleRadians();
+        goalRad = turret.getAngleRadians();
     }
 
     @Override
@@ -30,7 +30,7 @@ public class ManualTurretTrim extends Command {
         if (Math.abs(input) > 1e-3) {
             goalRad += input * stepRadians;
         }
-        pivot.setGoalRadians(goalRad);
+        turret.setGoalRadians(goalRad);
     }
 
     @Override

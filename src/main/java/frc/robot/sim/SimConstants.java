@@ -74,15 +74,15 @@ public final class SimConstants {
             public static final double FLYWHEEL_FEEDFORWARD_kA = 0.0002;
         }
 
-        public static final class Pivot {
-            private Pivot() {}
-            public static final double PIVOT_kP = 10.0;
-            public static final double PIVOT_kI = 1.0;
-            public static final double PIVOT_kD = 5.0;
+        public static final class Turret {
+            private Turret() {}
+            public static final double TURRET_kP = 10.0;
+            public static final double TURRET_kI = 1.0;
+            public static final double TURRET_kD = 5.0;
 
-            public static final double PIVOT_FEEDFORWARD_kS = 0.1;
-            public static final double PIVOT_FEEDFORWARD_kV = 0.0;
-            public static final double PIVOT_FEEDFORWARD_kA = 0.0;
+            public static final double TURRET_FEEDFORWARD_kS = 0.1;
+            public static final double TURRET_FEEDFORWARD_kV = 0.0;
+            public static final double TURRET_FEEDFORWARD_kA = 0.0;
         }
 
         public static final class VariableHood {
@@ -103,8 +103,8 @@ public final class SimConstants {
         public static final double CANVAS_WIDTH = 2.0;
         /** Height of the mechanism canvas (meters). Used for joint math when generating 3D poses. */
         public static final double CANVAS_HEIGHT = 2.0;
-        /** Length of the shooter pivot arm in meters. Increase for a longer pivot line. */
-        public static final double SHOOTER_PIVOT_LENGTH_M = 0.6;
+        /** Length of the shooter turret arm in meters. Increase for a longer turret line. */
+        public static final double SHOOTER_TURRET_LENGTH_M = 0.6;
         /** Yaw offset applied to the hood model orientation (degrees). */
         public static final double HOOD_MODEL_YAW_OFFSET_DEG = 0.0;
         /** Yaw offset applied to the hood rotation axis (degrees). */
@@ -161,13 +161,13 @@ public final class SimConstants {
         public static final String ASSET_DIRECTORY = "src/main/deploy/mechanisms3d";
     }
 
-    public static final class PivotSim {
-        private PivotSim() {}
-        /** Starting pivot angle in radians. */
+    public static final class TurretSim {
+        private TurretSim() {}
+        /** Starting turret angle in radians. */
         public static final double START_ANGLE_RAD = 0.0;
-        /** Max pivot velocity in radians per second. */
+        /** Max turret velocity in radians per second. */
         public static final double MAX_VELOCITY_RAD_PER_SEC = Math.toRadians(450.0); // 2.5x faster for sim
-        /** Max pivot acceleration in radians per second squared. */
+        /** Max turret acceleration in radians per second squared. */
         public static final double MAX_ACCELERATION_RAD_PER_SEC_SQ = Math.toRadians(900.0); // 2.5x faster for sim
         /** Simple damping term applied to angular velocity. Increase to slow the sim response. */
         public static final double DAMPING_COEFFICIENT = 0.8;

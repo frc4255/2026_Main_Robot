@@ -25,28 +25,28 @@ public class ShooterConstants {
         public static final double VOLTAGE_RAMP_SECONDS = 0.25; //TODO tune
     }
 
-    public class Pivot {
-        public static final int PIVOT_MOTOR_ID = 31; //TODO set this to real CAN ID
+    public class Turret {
+        public static final int TURRET_MOTOR_ID = 31; //TODO set this to real CAN ID
 
         // Gear ratio: motor rotations per one full turret output rotation.
         // Update once mechanical gear ratios are finalized.
-        public static final double ENCODER0_GEAR_RATIO = 1.0;
+        public static final double TURRET_ENCODER_GEAR_RATIO = 1.0;
 
         // Mechanical soft limits for the turret pivot (radians). Update after on-robot testing.
         public static final double MIN_ANGLE_RAD = 0.0; // 0 deg
         public static final double MAX_ANGLE_RAD = Math.toRadians(270.0); // 270 deg usable range
 
         // Profiled PID gains and motion constraints (radians). TODO: tune on robot.
-        public static final double PIVOT_kP = 0.0;
-        public static final double PIVOT_kI = 0.0;
-        public static final double PIVOT_kD = 0.0;
-        public static final double PIVOT_MAX_VELOCITY_RAD_PER_SEC = Math.toRadians(180.0);
-        public static final double PIVOT_MAX_ACCELERATION_RAD_PER_SEC_SQ = Math.toRadians(360.0);
-        public static final double PIVOT_POSITION_TOLERANCE_RAD = Math.toRadians(1.0);
+        public static final double TURRET_kP = 0.0;
+        public static final double TURRET_kI = 0.0;
+        public static final double TURRET_kD = 0.0;
+        public static final double TURRET_MAX_VELOCITY_RAD_PER_SEC = Math.toRadians(180.0);
+        public static final double TURRET_MAX_ACCELERATION_RAD_PER_SEC_SQ = Math.toRadians(360.0);
+        public static final double TURRET_POSITION_TOLERANCE_RAD = Math.toRadians(1.0);
 
-        public static final double PIVOT_FEEDFORWARD_kV = 0.0; //TODO tune this
-        public static final double PIVOT_FEEDFORWARD_kS = 0.0; //TODO tune this
-        public static final double PIVOT_FEEDFORWARD_kA = 0.0; //TODO tune this
+        public static final double TURRET_FEEDFORWARD_kV = 0.0; //TODO tune this
+        public static final double TURRET_FEEDFORWARD_kS = 0.0; //TODO tune this
+        public static final double TURRET_FEEDFORWARD_kA = 0.0; //TODO tune this
 
 
     }

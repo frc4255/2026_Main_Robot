@@ -34,7 +34,7 @@ public class PlaintextSimLogReceiver implements LogDataReceiver {
             "Turret/RobotHeadingRad",
             "Turret/RobotRelSetpointRad",
             "Turret/SetFieldRad",
-            "Sim/Turret/PivotDeg"
+            "Sim/Turret/TurretDeg"
     );
 
     public PlaintextSimLogReceiver(Path outputPath) {

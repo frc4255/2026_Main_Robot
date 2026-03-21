@@ -35,22 +35,22 @@ public final class TuningManager {
     public static final TunableNumber FLYWHEEL_TEST_RPM =
             new TunableNumber("Flywheel/TestRPM", 0.0);
 
-    // ────────────────────────── PIVOT (TURRET) ──────────────────────────
-    public static final TunableNumber PIVOT_kP =
-            new TunableNumber("Pivot/kP", ShooterConstants.Pivot.PIVOT_kP);
-    public static final TunableNumber PIVOT_kI =
-            new TunableNumber("Pivot/kI", ShooterConstants.Pivot.PIVOT_kI);
-    public static final TunableNumber PIVOT_kD =
-            new TunableNumber("Pivot/kD", ShooterConstants.Pivot.PIVOT_kD);
-    public static final TunableNumber PIVOT_kS =
-            new TunableNumber("Pivot/kS", ShooterConstants.Pivot.PIVOT_FEEDFORWARD_kS);
-    public static final TunableNumber PIVOT_kV =
-            new TunableNumber("Pivot/kV", ShooterConstants.Pivot.PIVOT_FEEDFORWARD_kV);
-    public static final TunableNumber PIVOT_kA =
-            new TunableNumber("Pivot/kA", ShooterConstants.Pivot.PIVOT_FEEDFORWARD_kA);
+    // ────────────────────────── TURRET ──────────────────────────
+    public static final TunableNumber TURRET_kP =
+            new TunableNumber("Turret/kP", ShooterConstants.Turret.TURRET_kP);
+    public static final TunableNumber TURRET_kI =
+            new TunableNumber("Turret/kI", ShooterConstants.Turret.TURRET_kI);
+    public static final TunableNumber TURRET_kD =
+            new TunableNumber("Turret/kD", ShooterConstants.Turret.TURRET_kD);
+    public static final TunableNumber TURRET_kS =
+            new TunableNumber("Turret/kS", ShooterConstants.Turret.TURRET_FEEDFORWARD_kS);
+    public static final TunableNumber TURRET_kV =
+            new TunableNumber("Turret/kV", ShooterConstants.Turret.TURRET_FEEDFORWARD_kV);
+    public static final TunableNumber TURRET_kA =
+            new TunableNumber("Turret/kA", ShooterConstants.Turret.TURRET_FEEDFORWARD_kA);
     /** Manually command a turret angle for testing (NaN = use auto-aim). */
-    public static final TunableNumber PIVOT_TEST_ANGLE_DEG =
-            new TunableNumber("Pivot/TestAngleDeg", Double.NaN);
+    public static final TunableNumber TURRET_TEST_ANGLE_DEG =
+            new TunableNumber("Turret/TestAngleDeg", Double.NaN);
 
     // ────────────────────────── VARIABLE HOOD ──────────────────────────
     public static final TunableNumber HOOD_kP =

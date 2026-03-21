@@ -1,10 +1,10 @@
-package frc.robot.subsystems.Shooter.Pivot;
+package frc.robot.subsystems.Shooter.Turret;
 
 import org.littletonrobotics.junction.AutoLog;
 
-public interface PivotIO {
+public interface TurretIO {
     @AutoLog
-    public static class PivotIOInputs {
+    public static class TurretIOInputs {
         public double positionRad;
         public double velocityRadPerSec;
         public double accelerationRadPerSecSq;
@@ -13,7 +13,7 @@ public interface PivotIO {
         public double motorPositionRotations;
     }
 
-    default void updateInputs(PivotIOInputs inputs) {}
+    default void updateInputs(TurretIOInputs inputs) {}
 
     default void setVoltage(double volts) {}
 

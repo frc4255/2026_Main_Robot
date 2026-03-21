@@ -1,4 +1,4 @@
-package frc.robot.subsystems.Shooter.Pivot;
+package frc.robot.subsystems.Shooter.Turret;
 
 import java.util.function.Supplier;
 
@@ -15,9 +15,9 @@ import frc.robot.subsystems.Shooter.ShooterConstants;
 import frc.robot.tuning.TuningManager;
 import org.littletonrobotics.junction.Logger;
 
-public class Pivot extends SubsystemBase {
-    private final PivotIO io;
-    private final PivotIOInputsAutoLogged inputs = new PivotIOInputsAutoLogged();
+public class Turret extends SubsystemBase {
+    private final TurretIO io;
+    private final TurretIOInputsAutoLogged inputs = new TurretIOInputsAutoLogged();
 
     private final PIDController controller;
 
@@ -30,30 +30,30 @@ public class Pivot extends SubsystemBase {
     private double goalAngleRad = 0.0;
     private boolean goalInitialized = false;
 
-    public Pivot(Supplier<Pose2d> poseSupplier) {
-        this(RobotBase.isReal() ? new PivotIOReal() : new PivotIOSim(), poseSupplier);
+    public Turret(Supplier<Pose2d> poseSupplier) {
+        this(RobotBase.isReal() ? new TurretIOReal() : new TurretIOSim(), poseSupplier);
     }
 
-    public Pivot(PivotIO io, Supplier<Pose2d> poseSupplier) {
+    public Turret(TurretIO io, Supplier<Pose2d> poseSupplier) {
         this.io = io;
         this.poseSupplier = poseSupplier;
 
         boolean isReal = RobotBase.isReal();
-        double kP = isReal ? ShooterConstants.Pivot.PIVOT_kP : SimConstants.Tuning.Pivot.PIVOT_kP;
-        double kI = isReal ? ShooterConstants.Pivot.PIVOT_kI : SimConstants.Tuning.Pivot.PIVOT_kI;
-        double kD = isReal ? ShooterConstants.Pivot.PIVOT_kD : SimConstants.Tuning.Pivot.PIVOT_kD;
+        double kP = isReal ? ShooterConstants.Turret.TURRET_kP : SimConstants.Tuning.Turret.TURRET_kP;
+        double kI = isReal ? ShooterConstants.Turret.TURRET_kI : SimConstants.Tuning.Turret.TURRET_kI;
+        double kD = isReal ? ShooterConstants.Turret.TURRET_kD : SimConstants.Tuning.Turret.TURRET_kD;
 
         controller = new PIDController(kP, kI, kD);
 
         double kS = isReal
-                ? ShooterConstants.Pivot.PIVOT_FEEDFORWARD_kS
-                : SimConstants.Tuning.Pivot.PIVOT_FEEDFORWARD_kS;
+                ? ShooterConstants.Turret.TURRET_FEEDFORWARD_kS
+                : SimConstants.Tuning.Turret.TURRET_FEEDFORWARD_kS;
         double kV = isReal
-                ? ShooterConstants.Pivot.PIVOT_FEEDFORWARD_kV
-                : SimConstants.Tuning.Pivot.PIVOT_FEEDFORWARD_kV;
+                ? ShooterConstants.Turret.TURRET_FEEDFORWARD_kV
+                : SimConstants.Tuning.Turret.TURRET_FEEDFORWARD_kV;
         double kA = isReal
-                ? ShooterConstants.Pivot.PIVOT_FEEDFORWARD_kA
-                : SimConstants.Tuning.Pivot.PIVOT_FEEDFORWARD_kA;
+                ? ShooterConstants.Turret.TURRET_FEEDFORWARD_kA
+                : SimConstants.Tuning.Turret.TURRET_FEEDFORWARD_kA;
         feedforward = new SimpleMotorFeedforward(kS, kV, kA);
 
         // Provide a simulation fallback so the turret visibly moves even with untuned gains.
@@ -64,7 +64,7 @@ public class Pivot extends SubsystemBase {
             controller.setPID(8.0, 0.0, 0.4);
         }
 
-        controller.setTolerance(ShooterConstants.Pivot.PIVOT_POSITION_TOLERANCE_RAD);
+        controller.setTolerance(ShooterConstants.Turret.TURRET_POSITION_TOLERANCE_RAD);
         controller.setSetpoint(0.0);
     }
 
@@ -132,9 +132,9 @@ public class Pivot extends SubsystemBase {
 
     /** Pull live PID/FF gains from the dashboard and apply them. */
     private void updateGainsFromDashboard() {
-        double newP = TuningManager.PIVOT_kP.get();
-        double newI = TuningManager.PIVOT_kI.get();
-        double newD = TuningManager.PIVOT_kD.get();
+        double newP = TuningManager.TURRET_kP.get();
+        double newI = TuningManager.TURRET_kI.get();
+        double newD = TuningManager.TURRET_kD.get();
         if (Math.abs(newP - controller.getP()) > 1e-9
                 || Math.abs(newI - controller.getI()) > 1e-9
                 || Math.abs(newD - controller.getD()) > 1e-9) {
@@ -154,13 +154,13 @@ public class Pivot extends SubsystemBase {
 
         // Tuning mode: dashboard angle overrides auto-aim
         if (TuningManager.isTuningMode()) {
-            double testDeg = TuningManager.PIVOT_TEST_ANGLE_DEG.get();
+            double testDeg = TuningManager.TURRET_TEST_ANGLE_DEG.get();
             if (!Double.isNaN(testDeg)) {
                 setGoalDegrees(testDeg);
             }
-            Logger.recordOutput("Pivot/TuningMode", true);
+            Logger.recordOutput("Turret/TuningMode", true);
         } else {
-            Logger.recordOutput("Pivot/TuningMode", false);
+            Logger.recordOutput("Turret/TuningMode", false);
         }
 
         runController();
@@ -168,7 +168,7 @@ public class Pivot extends SubsystemBase {
 
     private void updateInputs() {
         io.updateInputs(inputs);
-        Logger.processInputs("Pivot", inputs);
+        Logger.processInputs("Turret", inputs);
     }
 
     private void runController() {
@@ -185,11 +185,11 @@ public class Pivot extends SubsystemBase {
 
         io.setVoltage(volts);
 
-        Logger.recordOutput("Pivot/GoalRad", goalAngleRad);
-        Logger.recordOutput("Pivot/ControllerSetpointRad", controller.getSetpoint());
-        Logger.recordOutput("Pivot/PIDPositionErrorRad", goalAngleRad - inputs.positionRad);
-        Logger.recordOutput("Pivot/VelocityFeedforwardRadPerSec", goalVelocityFeedforwardRadPerSec);
-        Logger.recordOutput("Pivot/AppliedVolts", volts);
+        Logger.recordOutput("Turret/GoalRad", goalAngleRad);
+        Logger.recordOutput("Turret/ControllerSetpointRad", controller.getSetpoint());
+        Logger.recordOutput("Turret/PIDPositionErrorRad", goalAngleRad - inputs.positionRad);
+        Logger.recordOutput("Turret/VelocityFeedforwardRadPerSec", goalVelocityFeedforwardRadPerSec);
+        Logger.recordOutput("Turret/AppliedVolts", volts);
     }
 
     /**
@@ -197,8 +197,8 @@ public class Pivot extends SubsystemBase {
      * desired angle falls outside the 0-270 degree window.
      */
     private double clampToLimits(double desiredAngleRad, double currentAngleRad) {
-        double min = ShooterConstants.Pivot.MIN_ANGLE_RAD;
-        double max = ShooterConstants.Pivot.MAX_ANGLE_RAD;
+        double min = ShooterConstants.Turret.MIN_ANGLE_RAD;
+        double max = ShooterConstants.Turret.MAX_ANGLE_RAD;
         if (max <= min) {
             return desiredAngleRad;
         }

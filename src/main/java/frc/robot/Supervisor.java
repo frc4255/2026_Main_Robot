@@ -8,7 +8,7 @@ import frc.robot.TestModeUtil;
 import frc.robot.Swerve.Swerve;
 import frc.robot.subsystems.Intake.Intake;
 import frc.robot.subsystems.Shooter.Flywheel.Flywheel;
-import frc.robot.subsystems.Shooter.Pivot.Pivot;
+import frc.robot.subsystems.Shooter.Turret.Turret;
 import frc.robot.subsystems.Shooter.VariableHood.VariableHood;
 import frc.robot.subsystems.Spindexer.Spindexer;
 import frc.robot.subsystems.LEDs.LEDState;
@@ -21,7 +21,7 @@ public class Supervisor extends SubsystemBase {
     private final Swerve drive;
     private final Intake intake;
     private final Spindexer spindexer;
-    private final Pivot turret;
+    private final Turret turret;
     private final VariableHood hood;
     private final Flywheel flywheel;
     private final LEDs leds;
@@ -43,7 +43,7 @@ public class Supervisor extends SubsystemBase {
             Swerve drive,
             Intake intake,
             Spindexer spindexer,
-            Pivot turret,
+            Turret turret,
             VariableHood hood,
             Flywheel flywheel,
             LEDs leds,

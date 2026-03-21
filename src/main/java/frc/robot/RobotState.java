@@ -165,8 +165,8 @@ public class RobotState {
             turretGoalInitialized = true;
         }
 
-        double min = Math.max(TURRET_MIN_RAD, ShooterConstants.Pivot.MIN_ANGLE_RAD) + TURRET_MARGIN_RAD;
-        double max = Math.min(TURRET_MAX_RAD, ShooterConstants.Pivot.MAX_ANGLE_RAD) - TURRET_MARGIN_RAD;
+        double min = Math.max(TURRET_MIN_RAD, ShooterConstants.Turret.MIN_ANGLE_RAD) + TURRET_MARGIN_RAD;
+        double max = Math.min(TURRET_MAX_RAD, ShooterConstants.Turret.MAX_ANGLE_RAD) - TURRET_MARGIN_RAD;
         boolean foundInRange = false;
         int selectedK = lastTurretWrapK;
         double bestCandidate = robotRelativeSetpoint + selectedK * TWO_PI;
@@ -203,8 +203,8 @@ public class RobotState {
         double rawFieldVel = (bestField - lastTurretGoalFieldRad) / safeDt;
         double desiredFieldVel = MathUtil.clamp(
                 rawFieldVel,
-                -ShooterConstants.Pivot.PIVOT_MAX_VELOCITY_RAD_PER_SEC,
-                ShooterConstants.Pivot.PIVOT_MAX_VELOCITY_RAD_PER_SEC);
+                -ShooterConstants.Turret.TURRET_MAX_VELOCITY_RAD_PER_SEC,
+                ShooterConstants.Turret.TURRET_MAX_VELOCITY_RAD_PER_SEC);
         double compensatedVel = desiredFieldVel - robotOmega;
 
         // Field-frame yaw of the commanded setpoint (for visualization)

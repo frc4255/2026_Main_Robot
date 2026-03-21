@@ -6,7 +6,7 @@ import frc.robot.RobotContainer;
 import frc.robot.RobotState;
 import frc.robot.subsystems.Intake.Intake;
 import frc.robot.subsystems.Shooter.Flywheel.Flywheel;
-import frc.robot.subsystems.Shooter.Pivot.Pivot;
+import frc.robot.subsystems.Shooter.Turret.Turret;
 import frc.robot.subsystems.Shooter.VariableHood.VariableHood;
 import frc.robot.subsystems.Spindexer.Spindexer;
 import frc.robot.subsystems.Vision.VisionSubsystem;
@@ -23,7 +23,7 @@ public class SimManager {
         VisionSubsystem vision = container.getVisionSubsystem();
         visionSim = new VisionSimManager(vision, () -> container.getSwerve().getPose());
 
-        Pivot pivot = container.getPivot();
+        Turret turret = container.getTurret();
         VariableHood hood = container.getVariableHood();
         Flywheel flywheel = container.getFlywheel();
         Intake intake = container.getIntake();
@@ -31,7 +31,7 @@ public class SimManager {
         CommandXboxController driver = container.getDriverController();
         RobotState robotState = container.getRobotState();
         visualizer = new SimVisualizer(
-                pivot,
+                turret,
                 hood,
                 flywheel,
                 intake,
