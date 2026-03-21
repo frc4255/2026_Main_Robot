@@ -10,7 +10,7 @@ public interface PivotIO {
         public double accelerationRadPerSecSq;
         public double appliedVolts;
         public double currentAmps;
-        public double encoder0AbsoluteRot;
+        public double motorPositionRotations;
     }
 
     default void updateInputs(PivotIOInputs inputs) {}

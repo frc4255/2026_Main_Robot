@@ -2,31 +2,39 @@ package frc.robot.subsystems.Shooter.Pivot;
 
 import com.ctre.phoenix6.controls.DutyCycleOut;
 import com.ctre.phoenix6.controls.VoltageOut;
-import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.wpilibj.Timer;
 import frc.robot.subsystems.Shooter.ShooterConstants;
 
+/**
+ * Real hardware implementation for the turret pivot using only the TalonFX integrated encoder.
+ *
+ * <p><b>Startup requirement:</b> The TalonFX integrated encoder is relative — it tracks position
+ * from wherever the motor shaft was when {@code setPosition()} was last called. The constructor
+ * calls {@code pivotMotor.setPosition(0.0)}, which defines the turret's current physical position
+ * as zero. <b>The turret MUST be manually positioned at its mechanical zero (forward-facing) before
+ * the robot is powered on.</b> Failure to do so will cause all auto-aim setpoints to be offset
+ * by the startup error.
+ */
 public class PivotIOReal implements PivotIO {
     private static final double TWO_PI = 2.0 * Math.PI;
 
     private final TalonFX pivotMotor =
             new TalonFX(ShooterConstants.Pivot.PIVOT_MOTOR_ID, ShooterConstants.CANBUS);
-    private final CANcoder encoder0 =
-            new CANcoder(ShooterConstants.Pivot.ENCODER_ID_0, ShooterConstants.CANBUS);
 
     private final VoltageOut voltageRequest = new VoltageOut(0.0);
     private final DutyCycleOut dutyCycleRequest = new DutyCycleOut(0.0);
 
-    private double positionOffsetRad = 0.0;
     private double lastPositionRad = 0.0;
     private double lastVelocityRadPerSec = 0.0;
     private double lastTimestamp = Timer.getFPGATimestamp();
 
     public PivotIOReal() {
         pivotMotor.setNeutralMode(NeutralModeValue.Coast);
+        // Zero the encoder at startup. The turret must be at its mechanical zero position
+        // (forward-facing) when the robot is powered on — see class Javadoc.
         pivotMotor.setPosition(0.0);
     }
 
@@ -39,14 +47,12 @@ public class PivotIOReal implements PivotIO {
         }
         lastTimestamp = now;
 
-        double rawEncoder0Rot = encoder0.getAbsolutePosition().getValueAsDouble();
-        double absoluteAngleRad = resolveTurretAngleRad(rawEncoder0Rot);
-        double measuredPositionRad;
-        if (ShooterConstants.Pivot.MAX_ANGLE_RAD <= ShooterConstants.Pivot.MIN_ANGLE_RAD) {
-            measuredPositionRad = absoluteAngleRad - positionOffsetRad;
-        } else {
+        double motorRotations = pivotMotor.getPosition().getValueAsDouble();
+        double measuredPositionRad = (motorRotations / ShooterConstants.Pivot.ENCODER0_GEAR_RATIO) * TWO_PI;
+
+        if (ShooterConstants.Pivot.MAX_ANGLE_RAD > ShooterConstants.Pivot.MIN_ANGLE_RAD) {
             measuredPositionRad = MathUtil.clamp(
-                    absoluteAngleRad - positionOffsetRad,
+                    measuredPositionRad,
                     ShooterConstants.Pivot.MIN_ANGLE_RAD,
                     ShooterConstants.Pivot.MAX_ANGLE_RAD);
         }
@@ -63,7 +69,7 @@ public class PivotIOReal implements PivotIO {
         inputs.accelerationRadPerSecSq = accelerationRadPerSecSq;
         inputs.appliedVolts = pivotMotor.getMotorVoltage().getValueAsDouble();
         inputs.currentAmps = pivotMotor.getStatorCurrent().getValueAsDouble();
-        inputs.encoder0AbsoluteRot = rawEncoder0Rot;
+        inputs.motorPositionRotations = motorRotations;
 
         lastPositionRad = measuredPositionRad;
         lastVelocityRadPerSec = velocityRadPerSec;
@@ -87,46 +93,9 @@ public class PivotIOReal implements PivotIO {
 
     @Override
     public void resetPositionRadians(double positionRadians) {
-        double currentAngleRad = resolveTurretAngleRad(
-                encoder0.getAbsolutePosition().getValueAsDouble());
-        positionOffsetRad = currentAngleRad - positionRadians;
+        double targetRotations = (positionRadians / TWO_PI) * ShooterConstants.Pivot.ENCODER0_GEAR_RATIO;
+        pivotMotor.setPosition(targetRotations);
         lastPositionRad = positionRadians;
         lastVelocityRadPerSec = 0.0;
-    }
-
-    private double resolveTurretAngleRad(double encoder0Rot) {
-        double ratio0 = Math.max(ShooterConstants.Pivot.ENCODER0_GEAR_RATIO, 1e-6);
-
-        double minAngle = ShooterConstants.Pivot.MIN_ANGLE_RAD;
-        double maxAngle = ShooterConstants.Pivot.MAX_ANGLE_RAD;
-        if (maxAngle <= minAngle) {
-            minAngle = -Math.PI;
-            maxAngle = Math.PI;
-        }
-        double minRot = minAngle / TWO_PI;
-        double maxRot = maxAngle / TWO_PI;
-
-        int minTurns0 = (int) Math.floor(minRot * ratio0 - encoder0Rot);
-        int maxTurns0 = (int) Math.ceil(maxRot * ratio0 - encoder0Rot);
-
-        double bestRotations = minRot;
-        double bestError = Double.POSITIVE_INFINITY;
-
-        for (int turn = minTurns0; turn <= maxTurns0; turn++) {
-            double candidateRotations = (encoder0Rot + turn) / ratio0;
-            if (candidateRotations < minRot - 1e-9 || candidateRotations > maxRot + 1e-9) {
-                continue;
-            }
-
-            double wrappedError = Math.abs(MathUtil.inputModulus(
-                    encoder0Rot - (candidateRotations * ratio0), -0.5, 0.5));
-
-            if (wrappedError < bestError) {
-                bestError = wrappedError;
-                bestRotations = candidateRotations;
-            }
-        }
-
-        return bestRotations * TWO_PI;
     }
 }

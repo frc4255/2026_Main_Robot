@@ -9,6 +9,7 @@ public class ShooterConstants {
     
     public class FlyWheel {
         public static final double FLYWHEEL_kP = 0.0; //TODO tune this
+        public static final double FLYWHEEL_kD = 0.0; //TODO tune upward after kP is set — kD rejects ball-hit disturbances
 
         public static final double FLYWHEEL_FEEDFORWARD_kV = 0.0; //TODO tune this
         public static final double FLYWHEEL_FEEDFORWARD_kS = 0.0; //TODO tune this
@@ -27,9 +28,8 @@ public class ShooterConstants {
     public class Pivot {
         public static final int PIVOT_MOTOR_ID = 31; //TODO set this to real CAN ID
 
-        public static final int ENCODER_ID_0 = 32; //TODO set this to real CAN ID
-
-        // Encoder rotations per full turret rotation. Update once gear ratios are finalized.
+        // Gear ratio: motor rotations per one full turret output rotation.
+        // Update once mechanical gear ratios are finalized.
         public static final double ENCODER0_GEAR_RATIO = 1.0;
 
         // Mechanical soft limits for the turret pivot (radians). Update after on-robot testing.

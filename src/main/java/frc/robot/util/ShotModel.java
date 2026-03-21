@@ -5,12 +5,29 @@ import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import frc.robot.Constants;
+import org.littletonrobotics.junction.Logger;
 
 /**
- * Shot model that combines a simple physics-based lead with distance-based calibration tables.
- * Given the robot pose, field-relative velocity, and target position, it outputs turret yaw,
- * hood angle, flywheel RPM, and flight time estimates. Tables provide the calibration while the
- * velocity lead keeps the turret on target while driving.
+ * Shot model that combines physics-based projectile calculations with a hood angle calibration
+ * table, plus velocity-compensated lead for shoot-on-the-move.
+ *
+ * <p>Only the hood angle is looked up per distance (the design intent for trajectory arc shape).
+ * Flywheel RPM and flight time are derived analytically from standard projectile kinematics:
+ *
+ * <pre>
+ *   θ     = hood angle (launch angle above horizontal)
+ *   Δh    = target height above shooter exit
+ *   d     = horizontal distance to target
+ *   g     = 9.81 m/s²
+ *
+ *   term  = 2·cos²(θ)·(d·tan(θ) − Δh)
+ *   v₀    = d · √(g / term)
+ *   RPM   = (v₀ / (π · wheel_diameter)) · 60 / efficiency
+ *   t     = d / (v₀ · cos(θ))
+ * </pre>
+ *
+ * <p>The single empirical constant {@code FLYWHEEL_EFFICIENCY} absorbs ball compression and
+ * energy-transfer losses. Tune it once at a known distance; the physics handles all other ranges.
  */
 public class ShotModel {
     /** Immutable shot setpoint container. */
@@ -21,34 +38,17 @@ public class ShotModel {
             double flightTimeSeconds,
             double rangeMeters) {}
 
-    private final InterpolatingTable hoodTable = new InterpolatingTable();
-    private final InterpolatingTable rpmTable = new InterpolatingTable();
-    private final InterpolatingTable flightTimeTable = new InterpolatingTable();
-    private final InterpolatingTable yawBiasTable = new InterpolatingTable();
+    private static final double G = 9.81; // m/s²
 
-    private final double defaultFlightTimeSeconds;
+    private final InterpolatingTable hoodTable = new InterpolatingTable();
 
     public ShotModel(Constants.ShotParameters.Entry[] entries) {
-        this(entries, 0.05);
-    }
-
-    public ShotModel(Constants.ShotParameters.Entry[] entries, double defaultFlightTimeSeconds) {
-        this.defaultFlightTimeSeconds = defaultFlightTimeSeconds;
         seed(entries);
     }
 
     private void seed(Constants.ShotParameters.Entry[] entries) {
         for (Constants.ShotParameters.Entry entry : entries) {
             hoodTable.put(entry.distanceMeters(), entry.hoodDegrees());
-            rpmTable.put(entry.distanceMeters(), entry.flywheelRPM());
-
-            double flightTime = entry.flightTimeSeconds();
-            if (flightTime <= 0.0) {
-                double speed = Constants.ShotParameters.PROJECTILE_SPEED_MPS;
-                flightTime = speed > 0.0 ? entry.distanceMeters() / speed : defaultFlightTimeSeconds;
-            }
-            flightTimeTable.put(entry.distanceMeters(), flightTime);
-            yawBiasTable.put(entry.distanceMeters(), entry.yawBiasDegrees());
         }
     }
 
@@ -58,64 +58,99 @@ public class ShotModel {
     /**
      * Calculate shot setpoints with velocity-compensated lead.
      *
-     * <p>The turret yaw is adjusted so that the ball arrives where the target will be relative to
-     * where the robot will be after the flight time. Flywheel RPM is further adjusted for the
-     * radial velocity component (closing/opening speed) so exit velocity compensates for robot
-     * motion toward or away from the target.
+     * <p>The turret yaw is adjusted so the ball arrives where the target will be relative to
+     * where the robot will be after flight time. Flywheel RPM is further adjusted for the radial
+     * velocity component (closing/opening speed) so exit velocity compensates for robot motion
+     * toward or away from the target.
      */
     public ShotSetpoint calculate(
             Pose2d robotPose, ChassisSpeeds fieldRelativeSpeeds, Translation2d targetPosition) {
         Translation2d d0 = targetPosition.minus(robotPose.getTranslation());
         double range = d0.getNorm();
 
-        // Start with the static (no-lead) flight time estimate
-        double tFlight = sampleFlightTime(range);
+        // Bootstrap flight time for iteration 0
+        double tFlight = 0.1;
 
         // Iteratively refine the virtual target using robot velocity and flight time
         Translation2d compensatedRelative = d0;
         for (int i = 0; i < LEAD_ITERATIONS; i++) {
-            // Offset = where the robot will move during flight time (we need to aim further)
             Translation2d leadOffset = new Translation2d(
                     fieldRelativeSpeeds.vxMetersPerSecond * tFlight,
                     fieldRelativeSpeeds.vyMetersPerSecond * tFlight);
-            // Virtual target: the relative vector we need to shoot along
-            // (target stays fixed, robot moves by leadOffset, so we aim at d0 + leadOffset)
             compensatedRelative = d0.plus(leadOffset);
             double compensatedRange = compensatedRelative.getNorm();
-            // Re-sample flight time at the compensated range for next iteration
-            tFlight = sampleFlightTime(compensatedRange);
+            double hoodDegBoot = hoodTable.get(compensatedRange);
+            double[] physics = computePhysics(compensatedRange, hoodDegBoot);
+            tFlight = physics[1];
         }
 
         double compensatedRange = compensatedRelative.getNorm();
         double hoodDeg = hoodTable.get(compensatedRange);
-        double flywheelRpm = rpmTable.get(compensatedRange);
+        double[] physics = computePhysics(compensatedRange, hoodDeg);
+        double v0 = physics[0];
+        double tFinal = physics[1];
+        double flywheelRpm = computeRPM(v0);
 
-        // Adjust flywheel RPM for radial velocity (closing speed reduces needed RPM, opening
-        // speed increases it). The radial component is the dot product of velocity with the
-        // unit vector toward the target.
+        // Adjust flywheel RPM for radial velocity (closing speed reduces needed exit velocity,
+        // opening speed increases it). Positive radialVelocity = robot moving toward target.
         if (range > 0.1) {
             double ux = d0.getX() / range;
             double uy = d0.getY() / range;
             double radialVelocity = fieldRelativeSpeeds.vxMetersPerSecond * ux
                     + fieldRelativeSpeeds.vyMetersPerSecond * uy;
-            // Convert radial velocity to RPM adjustment. Positive radialVelocity means robot
-            // is moving toward target → ball needs less speed. Scale factor is empirical.
-            double rpmAdjustment = -radialVelocity * 60.0; // rough: 1 m/s ≈ 60 RPM change
+            // Scale: 1 m/s closing ≈ 60 RPM reduction (empirical, tune with FLYWHEEL_EFFICIENCY)
+            double rpmAdjustment = -radialVelocity * 60.0;
             flywheelRpm = Math.max(0, flywheelRpm + rpmAdjustment);
         }
 
         double yawFieldRad = Math.atan2(compensatedRelative.getY(), compensatedRelative.getX());
-        double yawBiasDeg = yawBiasTable.isEmpty() ? 0.0 : yawBiasTable.get(compensatedRange);
-        Rotation2d yaw = Rotation2d.fromRadians(yawFieldRad)
-                .plus(Rotation2d.fromDegrees(yawBiasDeg));
+        Rotation2d yaw = Rotation2d.fromRadians(yawFieldRad);
 
-        return new ShotSetpoint(yaw, hoodDeg, flywheelRpm, tFlight, compensatedRange);
+        Logger.recordOutput("ShotModel/HoodDeg", hoodDeg);
+        Logger.recordOutput("ShotModel/FlywheelRPM", flywheelRpm);
+        Logger.recordOutput("ShotModel/FlightTimeSec", tFinal);
+        Logger.recordOutput("ShotModel/ExitVelocityMPS", v0);
+        Logger.recordOutput("ShotModel/CompensatedRangeM", compensatedRange);
+
+        return new ShotSetpoint(yaw, hoodDeg, flywheelRpm, tFinal, compensatedRange);
     }
 
-    private double sampleFlightTime(double rangeMeters) {
-        if (flightTimeTable.isEmpty()) {
-            return defaultFlightTimeSeconds;
+    /**
+     * Compute exit velocity and flight time from range and hood angle using no-drag projectile
+     * kinematics.
+     *
+     * @return double[] where [0] = v0 (m/s), [1] = flightTime (s)
+     */
+    private double[] computePhysics(double rangeM, double hoodDeg) {
+        double theta = Math.toRadians(hoodDeg);
+        double cosTheta = Math.cos(theta);
+        double deltaH = Constants.ShotParameters.HUB_HEIGHT_ABOVE_SHOOTER_METERS;
+
+        // term = 2·cos²(θ)·(d·tan(θ) − Δh)
+        double term = 2.0 * cosTheta * cosTheta * (rangeM * Math.tan(theta) - deltaH);
+
+        boolean guardActive = term <= 0;
+        if (guardActive) {
+            // Hood angle is not sufficient to clear the height at this range.
+            // Clamp to prevent NaN/infinity; the hood table must be recalibrated.
+            term = 1e-6;
         }
-        return Math.max(flightTimeTable.get(rangeMeters), 0.0);
+        Logger.recordOutput("ShotModel/PhysicsGuardActive", guardActive);
+
+        double v0 = rangeM * Math.sqrt(G / term);
+        double flightTime = (cosTheta > 1e-6) ? rangeM / (v0 * cosTheta) : 0.1;
+
+        return new double[]{v0, flightTime};
+    }
+
+    /**
+     * Convert exit velocity to flywheel RPM using the configured wheel diameter and efficiency.
+     */
+    private double computeRPM(double v0) {
+        double wheelDiameter = Constants.ShotParameters.FLYWHEEL_WHEEL_DIAMETER_METERS;
+        double efficiency = Constants.ShotParameters.FLYWHEEL_EFFICIENCY;
+        // RPM = (v0 / (π · d)) · 60 / η
+        double rpm = (v0 / (Math.PI * wheelDiameter)) * 60.0 / efficiency;
+        return Math.max(0, rpm);
     }
 }

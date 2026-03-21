@@ -47,6 +47,7 @@ public class Flywheel extends SubsystemBase{
         double kP = isReal
                 ? ShooterConstants.FlyWheel.FLYWHEEL_kP
                 : SimConstants.Tuning.Flywheel.FLYWHEEL_kP;
+        double kD = isReal ? ShooterConstants.FlyWheel.FLYWHEEL_kD : 0.0;
         double kS = isReal
                 ? ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kS
                 : SimConstants.Tuning.Flywheel.FLYWHEEL_FEEDFORWARD_kS;
@@ -57,7 +58,7 @@ public class Flywheel extends SubsystemBase{
                 ? ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kA
                 : SimConstants.Tuning.Flywheel.FLYWHEEL_FEEDFORWARD_kA;
 
-        m_PIDController = new PIDController(perRpmToPerRadPerSec(kP), 0, 0);
+        m_PIDController = new PIDController(perRpmToPerRadPerSec(kP), 0, perRpmToPerRadPerSec(kD));
         m_FeedforwardController = new SimpleMotorFeedforward(
                 kS,
                 perRpmToPerRadPerSec(kV),
@@ -113,14 +114,14 @@ public class Flywheel extends SubsystemBase{
         io.setVoltage(MathUtil.clamp(outputVolts, -12.0, 12.0));
     }
 
-    /** Pull live PID/FF gains from the dashboard and apply them. */
+    /** Pull live PID gains from the dashboard and apply them. */
     private void updateGainsFromDashboard() {
         double newKP = perRpmToPerRadPerSec(TuningManager.FLYWHEEL_kP.get());
-        if (Math.abs(newKP - m_PIDController.getP()) > 1e-9) {
-            m_PIDController.setP(newKP);
+        double newKD = perRpmToPerRadPerSec(TuningManager.FLYWHEEL_kD.get());
+        if (Math.abs(newKP - m_PIDController.getP()) > 1e-9
+                || Math.abs(newKD - m_PIDController.getD()) > 1e-9) {
+            m_PIDController.setPID(newKP, 0, newKD);
         }
-        // SimpleMotorFeedforward is immutable — if gains change, we rebuild it.
-        // This is cheap and only happens when dashboard values actually differ.
     }
 
     @Override

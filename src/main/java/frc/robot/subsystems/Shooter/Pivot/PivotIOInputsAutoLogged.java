@@ -11,7 +11,7 @@ public class PivotIOInputsAutoLogged extends PivotIO.PivotIOInputs implements Lo
         table.put("accelerationRadPerSecSq", accelerationRadPerSecSq);
         table.put("appliedVolts", appliedVolts);
         table.put("currentAmps", currentAmps);
-        table.put("encoder0AbsoluteRot", encoder0AbsoluteRot);
+        table.put("motorPositionRotations", motorPositionRotations);
     }
 
     @Override
@@ -21,6 +21,6 @@ public class PivotIOInputsAutoLogged extends PivotIO.PivotIOInputs implements Lo
         accelerationRadPerSecSq = table.get("accelerationRadPerSecSq", accelerationRadPerSecSq);
         appliedVolts = table.get("appliedVolts", appliedVolts);
         currentAmps = table.get("currentAmps", currentAmps);
-        encoder0AbsoluteRot = table.get("encoder0AbsoluteRot", encoder0AbsoluteRot);
+        motorPositionRotations = table.get("motorPositionRotations", motorPositionRotations);
     }
 }

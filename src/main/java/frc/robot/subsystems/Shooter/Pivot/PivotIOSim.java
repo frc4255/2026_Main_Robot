@@ -43,8 +43,9 @@ public class PivotIOSim implements PivotIO {
         inputs.accelerationRadPerSecSq = acceleration;
         inputs.appliedVolts = appliedVolts;
         inputs.currentAmps = Math.abs(appliedVolts) / RobotController.getBatteryVoltage() * 60.0;
-        inputs.encoder0AbsoluteRot = MathUtil.inputModulus(
-                (positionRad / TWO_PI) * ShooterConstants.Pivot.ENCODER0_GEAR_RATIO, 0.0, 1.0);
+        // Mirrors what pivotMotor.getPosition() returns on real hardware: cumulative rotations
+        // since last setPosition(), with no 0-1 wrapping.
+        inputs.motorPositionRotations = (positionRad / TWO_PI) * ShooterConstants.Pivot.ENCODER0_GEAR_RATIO;
     }
 
     @Override

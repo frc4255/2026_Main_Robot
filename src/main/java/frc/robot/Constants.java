@@ -286,26 +286,21 @@ public final class Constants {
 
     public static final class ShotParameters {
         /**
-         * Base distance table entry.
+         * Hood angle table entry. Only the hood angle is calibrated per distance;
+         * flywheel RPM and flight time are derived analytically from the projectile
+         * physics model using {@code HUB_HEIGHT_ABOVE_SHOOTER_METERS},
+         * {@code FLYWHEEL_WHEEL_DIAMETER_METERS}, and {@code FLYWHEEL_EFFICIENCY}.
          *
-         * @param distanceMeters  shooter-to-target distance
-         * @param hoodDegrees     hood angle setpoint
-         * @param flywheelRPM     flywheel speed setpoint
-         * @param flightTimeSeconds estimated flight time to the target (can be 0 to derive from speed)
-         * @param yawBiasDegrees  optional systematic yaw bias for this range
+         * @param distanceMeters shooter-to-target horizontal distance
+         * @param hoodDegrees    hood angle setpoint (design intent for trajectory arc)
          */
-        public record Entry(
-                double distanceMeters,
-                double hoodDegrees,
-                double flywheelRPM,
-                double flightTimeSeconds,
-                double yawBiasDegrees) {}
+        public record Entry(double distanceMeters, double hoodDegrees) {}
 
         public static final Entry[] SHOT_LOOKUP = new Entry[] {
-                new Entry(1.5, 10.0, 3500.0, 0.06, 0.0),
-                new Entry(2.5, 18.0, 4200.0, 0.09, 0.0),
-                new Entry(3.5, 25.0, 4800.0, 0.13, 0.0),
-                new Entry(4.5, 30.0, 5400.0, 0.16, 0.0)
+                new Entry(1.5, 10.0),
+                new Entry(2.5, 18.0),
+                new Entry(3.5, 25.0),
+                new Entry(4.5, 30.0)
         };
 
         /** Global yaw offset (degrees) applied when converting field yaw to turret frame. */
@@ -313,8 +308,27 @@ public final class Constants {
         /** Heading sign to account for gyro/sign conventions (+1 normal WPILib CCW, -1 to invert). */
         public static final double TURRET_HEADING_SIGN = -1.0;
 
-        public static final double PROJECTILE_SPEED_MPS = 28.0;
         public static final double MAX_RANGE_METERS = 5.0;
+
+        /**
+         * Vertical height from the shooter exit point up to the hub target opening (meters).
+         * Measure on the actual robot and field setup.
+         */
+        public static final double HUB_HEIGHT_ABOVE_SHOOTER_METERS = 2.0; // TODO: measure
+
+        /**
+         * Outer diameter of the flywheel wheel that contacts the ball (meters).
+         * Measure the actual compression wheel diameter.
+         */
+        public static final double FLYWHEEL_WHEEL_DIAMETER_METERS = Units.inchesToMeters(4.0); // TODO: measure
+
+        /**
+         * Efficiency factor (0–1) for the flywheel-to-ball energy transfer.
+         * Accounts for ball compression and slip. Tune empirically: shoot at a known
+         * distance, measure where the ball lands, adjust until centered.
+         * Start at 0.80 and tune up or down.
+         */
+        public static final double FLYWHEEL_EFFICIENCY = 0.80; // tune empirically
     }
 
     public static final class LEDs {

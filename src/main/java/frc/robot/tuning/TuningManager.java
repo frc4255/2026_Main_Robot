@@ -21,6 +21,10 @@ public final class TuningManager {
     // ────────────────────────── FLYWHEEL ──────────────────────────
     public static final TunableNumber FLYWHEEL_kP =
             new TunableNumber("Flywheel/kP", ShooterConstants.FlyWheel.FLYWHEEL_kP);
+    /** kD rejects ball-hit disturbances: the sudden speed drop creates a large d(error)/dt spike
+     *  that kD immediately counteracts with a corrective voltage. Tune upward after kP is set. */
+    public static final TunableNumber FLYWHEEL_kD =
+            new TunableNumber("Flywheel/kD", ShooterConstants.FlyWheel.FLYWHEEL_kD);
     public static final TunableNumber FLYWHEEL_kS =
             new TunableNumber("Flywheel/kS", ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kS);
     public static final TunableNumber FLYWHEEL_kV =

@@ -101,13 +101,17 @@ public class Pivot extends SubsystemBase {
         io.resetPositionRadians(goalAngleRad);
     }
 
-    public double getAbsoluteEncoderRotations() {
-        return inputs.encoder0AbsoluteRot;
+    public double getMotorPositionRotations() {
+        return inputs.motorPositionRotations;
     }
 
-    public void seedFromCANCoder() {
-        double positionRad = getAbsoluteEncoderRotations() * 2.0 * Math.PI;
-        resetPositionRadians(positionRad);
+    /**
+     * Zero the turret encoder at the current physical position.
+     * Call this once during initialization after confirming the turret is at its mechanical zero
+     * (forward-facing). The TalonFX integrated encoder is relative, so this defines the origin.
+     */
+    public void zeroAtCurrentPosition() {
+        resetPositionRadians(0.0);
     }
 
     public boolean atGoal() {

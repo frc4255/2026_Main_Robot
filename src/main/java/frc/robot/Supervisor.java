@@ -194,7 +194,19 @@ public class Supervisor extends SubsystemBase {
             hood.setAngleDegrees(robotState.getHoodAngleDeg());
         }
 
-        spindexer.runSpindexer();
+        // Gate feeding until flywheel is up to speed. The flywheel pre-spins at FLYWHEEL_IDLE_RPM
+        // in handleIdle() when in scoring range, so this gate typically clears within one loop.
+        // TODO (future): monitor Spindexer/RotateCurrent for a predictive boost — a spindexer
+        // current spike precedes the flywheel speed drop by ~20ms when a ball enters the flywheel.
+        // Proactively increasing flywheel target RPM by ~200 for ~100ms on that spike would
+        // pre-compensate the velocity drop before it happens.
+        if (readyToShoot()) {
+            spindexer.runSpindexer();
+        } else {
+            spindexer.stopSpindexer();
+        }
+        Logger.recordOutput("Supervisor/ReadyToShoot", readyToShoot());
+
         intake.agitate();
     }
 
