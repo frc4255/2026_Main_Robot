@@ -6,18 +6,19 @@ import org.littletonrobotics.junction.inputs.LoggableInputs;
 public class VariableHoodInputsAutoLogged extends VariableHoodIO.VariableHoodInputs implements LoggableInputs {
     @Override
     public void toLog(LogTable table) {
-        table.put("positionRad", positionRad);
-        table.put("velocityRadPerSec", velocityRadPerSec);
-        table.put("accelerationRadPerSecSq", accelerationRadPerSecSq);
+        table.put("positionRotations", positionRotations);
+        table.put("velocityRotationsPerSec", velocityRotationsPerSec);
+        table.put("accelerationRotationsPerSecSq", accelerationRotationsPerSecSq);
         table.put("appliedVolts", appliedVolts);
         table.put("currentAmps", currentAmps);
     }
 
     @Override
     public void fromLog(LogTable table) {
-        positionRad = table.get("positionRad", positionRad);
-        velocityRadPerSec = table.get("velocityRadPerSec", velocityRadPerSec);
-        accelerationRadPerSecSq = table.get("accelerationRadPerSecSq", accelerationRadPerSecSq);
+        positionRotations = table.get("positionRotations", positionRotations);
+        velocityRotationsPerSec = table.get("velocityRotationsPerSec", velocityRotationsPerSec);
+        accelerationRotationsPerSecSq =
+                table.get("accelerationRotationsPerSecSq", accelerationRotationsPerSecSq);
         appliedVolts = table.get("appliedVolts", appliedVolts);
         currentAmps = table.get("currentAmps", currentAmps);
     }

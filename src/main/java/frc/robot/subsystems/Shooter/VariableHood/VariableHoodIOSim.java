@@ -10,6 +10,8 @@ import frc.robot.sim.SimConstants;
  * acceleration model with clamped velocity and soft angle limits.
  */
 public class VariableHoodIOSim implements VariableHoodIO {
+    private static final double TWO_PI = 2.0 * Math.PI;
+
     private double positionRad = SimConstants.HoodSim.START_ANGLE_RAD;
     private double velocityRadPerSec = 0.0;
     private double appliedVolts = 0.0;
@@ -44,9 +46,9 @@ public class VariableHoodIOSim implements VariableHoodIO {
             velocityRadPerSec = Math.min(0.0, velocityRadPerSec);
         }
 
-        inputs.positionRad = positionRad;
-        inputs.velocityRadPerSec = velocityRadPerSec;
-        inputs.accelerationRadPerSecSq = acceleration;
+        inputs.positionRotations = positionRad / TWO_PI;
+        inputs.velocityRotationsPerSec = velocityRadPerSec / TWO_PI;
+        inputs.accelerationRotationsPerSecSq = acceleration / TWO_PI;
         inputs.appliedVolts = appliedVolts;
         inputs.currentAmps = Math.abs(appliedVolts) / RobotController.getBatteryVoltage() * 60.0;
     }
@@ -67,8 +69,8 @@ public class VariableHoodIOSim implements VariableHoodIO {
     }
 
     @Override
-    public void resetPositionRadians(double positionRadians) {
-        positionRad = MathUtil.clamp(positionRadians, SimConstants.HoodSim.MIN_ANGLE_RAD, SimConstants.HoodSim.MAX_ANGLE_RAD);
+    public void resetPositionRotations(double positionRotations) {
+        positionRad = MathUtil.clamp(positionRotations * TWO_PI, SimConstants.HoodSim.MIN_ANGLE_RAD, SimConstants.HoodSim.MAX_ANGLE_RAD);
         velocityRadPerSec = 0.0;
     }
 }

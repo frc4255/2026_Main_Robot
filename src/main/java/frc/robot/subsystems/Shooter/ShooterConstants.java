@@ -8,12 +8,12 @@ public class ShooterConstants {
     // Keep placeholder IDs unique from drivetrain IDs to avoid CAN collisions while tuning.
     
     public class FlyWheel {
-        public static final double FLYWHEEL_kP = 0.0; //TODO tune this
+        public static final double FLYWHEEL_kP = 0.001; //TODO tune this
         public static final double FLYWHEEL_kD = 0.0; //TODO tune upward after kP is set — kD rejects ball-hit disturbances
 
-        public static final double FLYWHEEL_FEEDFORWARD_kV = 0.0; //TODO tune this
+        public static final double FLYWHEEL_FEEDFORWARD_kV = 0.002; //TODO tune this
         public static final double FLYWHEEL_FEEDFORWARD_kS = 0.0; //TODO tune this
-        public static final double FLYWHEEL_FEEDFORWARD_kA = 0.0; //TODO tune this
+        public static final double FLYWHEEL_FEEDFORWARD_kA = 0.1; //TODO tune this
 
         public static final int FLYWHEEL_MOTOR_ID_0 = 32;
         public static final int FLYWHEEL_MOTOR_ID_1 = 33; //TODO set this to real CAN ID
@@ -59,8 +59,13 @@ public class ShooterConstants {
     public class VariableHood {
         public static final int VARIABLE_HOOD_MOTOR_ID = 31; //TODO set this to real CAN ID
 
+        public static final double MAX_ROTATIONS = 0.077;
+        public static final double MIN_ROTATIONS = 0;
+
+        public static final double HOOD_GEAR_RATIO = 188.46; //reduction 
         // PID/FF gains for hood angle (radians). TODO: tune these.
-        public static final double VARIABLE_HOOD_kP = 0.0;
+        public static final double VARIABLE_HOOD_kP = 36;
+        public static final double  VARIABLE_HOOD_kD = 0.000035; //TODO: implement
         public static final double VARIABLE_HOOD_FEEDFORWARD_kS = 0.0;
         public static final double VARIABLE_HOOD_FEEDFORWARD_kV = 0.0;
         public static final double VARIABLE_HOOD_FEEDFORWARD_kA = 0.0;

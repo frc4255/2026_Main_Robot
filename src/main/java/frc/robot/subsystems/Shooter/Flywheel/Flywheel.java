@@ -17,6 +17,10 @@ public class Flywheel extends SubsystemBase{
         return rpm * TWO_PI / 60.0;
     }
 
+    private static double radPerSecToRpm(double radPerSec) {
+        return radPerSec * 60.0 / TWO_PI;
+    }
+
     private static double perRpmToPerRadPerSec(double gainPerRpm) {
         return gainPerRpm * 60.0 / TWO_PI;
     }
@@ -153,9 +157,12 @@ public class Flywheel extends SubsystemBase{
     }
 
     private void logFlywheelState(double setpointRadPerSec) {
-        Logger.recordOutput("Flywheel/SetpointRadPerSec", setpointRadPerSec);
-        Logger.recordOutput("Flywheel/MeasuredRadPerSec", getFlywheelRadPerSec());
-        Logger.recordOutput("Flywheel/ErrorRadPerSec", setpointRadPerSec - getFlywheelRadPerSec());
+        double measuredRadPerSec = getFlywheelRadPerSec();
+        double errorRadPerSec = setpointRadPerSec - measuredRadPerSec;
+
+        Logger.recordOutput("Flywheel/SetpointRPM", radPerSecToRpm(setpointRadPerSec));
+        Logger.recordOutput("Flywheel/MeasuredRPM", radPerSecToRpm(measuredRadPerSec));
+        Logger.recordOutput("Flywheel/ErrorRPM", radPerSecToRpm(errorRadPerSec));
         Logger.recordOutput("Flywheel/AtSetpoint", isReady());
     }
 }

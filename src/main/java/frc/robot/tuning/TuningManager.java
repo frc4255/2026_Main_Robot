@@ -98,9 +98,9 @@ public final class TuningManager {
             new TunableNumber("Hood/kV", realOrSim(
                     ShooterConstants.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kV,
                     SimConstants.Tuning.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kV));
-    /** Manually command a hood angle for testing (NaN = use supervisor). */
-    public static final TunableNumber HOOD_TEST_ANGLE_DEG =
-            new TunableNumber("Hood/TestAngleDeg", Double.NaN);
+    /** Manually command a hood goal in rotations for testing (NaN = use supervisor). */
+    public static final TunableNumber HOOD_TEST_ANGLE_ROTATIONS =
+            new TunableNumber("Hood/TestAngleRotations", Double.NaN);
 
     // ────────────────────────── INTAKE ──────────────────────────
     public static final TunableNumber INTAKE_EXT_kP =

@@ -5,9 +5,9 @@ import org.littletonrobotics.junction.AutoLog;
 public interface VariableHoodIO {
     @AutoLog
     public static class VariableHoodInputs {
-        public double positionRad;
-        public double velocityRadPerSec;
-        public double accelerationRadPerSecSq;
+        public double positionRotations;
+        public double velocityRotationsPerSec;
+        public double accelerationRotationsPerSecSq;
         public double appliedVolts;
         public double currentAmps;
     }
@@ -20,5 +20,5 @@ public interface VariableHoodIO {
 
     default void stop() {}
 
-    default void resetPositionRadians(double positionRadians) {}
+    default void resetPositionRotations(double positionRotations) {}
 }

@@ -5,6 +5,7 @@ import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.TestModeUtil;
+import frc.robot.subsystems.Shooter.ShooterConstants;
 import frc.robot.tuning.TuningManager;
 import org.littletonrobotics.junction.Logger;
 
@@ -13,6 +14,16 @@ import org.littletonrobotics.junction.Logger;
  * angle in radians, with sim/real IO abstraction.
  */
 public class VariableHood extends SubsystemBase {
+    private static final double TWO_PI = 2.0 * Math.PI;
+
+    private static double radiansToRotations(double radians) {
+        return radians / TWO_PI;
+    }
+
+    private static double rotationsToRadians(double rotations) {
+        return rotations * TWO_PI;
+    }
+
     private final VariableHoodIO io;
     private final VariableHoodInputsAutoLogged inputs = new VariableHoodInputsAutoLogged();
 
@@ -63,7 +74,7 @@ public class VariableHood extends SubsystemBase {
     }
 
     public double getAngleRadians() {
-        return inputs.positionRad;
+        return rotationsToRadians(inputs.positionRotations);
     }
 
     public void stop() {
@@ -85,8 +96,20 @@ public class VariableHood extends SubsystemBase {
         return kS * Math.signum(velocityRadPerSec) + kV * velocityRadPerSec;
     }
 
+    private double clampTargetRad(double targetRad) {
+        double minRad = rotationsToRadians(
+                Math.min(
+                        ShooterConstants.VariableHood.MIN_ROTATIONS,
+                        ShooterConstants.VariableHood.MAX_ROTATIONS));
+        double maxRad = rotationsToRadians(
+                Math.max(
+                        ShooterConstants.VariableHood.MIN_ROTATIONS,
+                        ShooterConstants.VariableHood.MAX_ROTATIONS));
+        return MathUtil.clamp(targetRad, minRad, maxRad);
+    }
+
     private void controlToSetpoint(double targetRad) {
-        double current = inputs.positionRad;
+        double current = rotationsToRadians(inputs.positionRotations);
         double pidVolts = pid.calculate(current, targetRad);
         // Desired velocity is zero (hold angle). If you add motion profiling,
         // pass desired velocity/accel into feedforward instead.
@@ -114,24 +137,30 @@ public class VariableHood extends SubsystemBase {
             return;
         }
 
-        // Tuning mode: dashboard angle overrides supervisor
+        // Tuning mode: dashboard rotations override supervisor
         if (TuningManager.isTuningMode()) {
-            double testDeg = TuningManager.HOOD_TEST_ANGLE_DEG.get();
-            if (!Double.isNaN(testDeg)) {
-                angleRequestRad = Math.toRadians(testDeg);
+            double testRotations = TuningManager.HOOD_TEST_ANGLE_ROTATIONS.get();
+            if (!Double.isNaN(testRotations)) {
+                angleRequestRad = rotationsToRadians(testRotations);
             }
             Logger.recordOutput("VariableHood/TuningMode", true);
         } else {
             Logger.recordOutput("VariableHood/TuningMode", false);
         }
 
-        controlToSetpoint(angleRequestRad);
+        double clampedRequestRad = clampTargetRad(angleRequestRad);
+        controlToSetpoint(clampedRequestRad);
 
-        Logger.recordOutput("VariableHood/GoalRad", angleRequestRad);
-        Logger.recordOutput("VariableHood/MeasuredRad", inputs.positionRad);
-        Logger.recordOutput("VariableHood/ErrorRad", angleRequestRad - inputs.positionRad);
+        double measuredRot = inputs.positionRotations;
+        double goalRot = radiansToRotations(clampedRequestRad);
+        double errorRot = goalRot - measuredRot;
 
-        if (Math.abs(inputs.positionRad) < Math.toRadians(1.0)) {
+        Logger.recordOutput("VariableHood/GoalRotations", goalRot);
+        Logger.recordOutput("VariableHood/MeasuredRotations", measuredRot);
+        Logger.recordOutput("VariableHood/ErrorRotations", errorRot);
+        Logger.recordOutput("VariableHood/VelocityRPS", inputs.velocityRotationsPerSec);
+
+        if (Math.abs(rotationsToRadians(inputs.positionRotations)) < Math.toRadians(1.0)) {
             isZeroed = true;
         }
     }
