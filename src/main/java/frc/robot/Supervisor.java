@@ -5,6 +5,7 @@ import java.util.function.DoubleSupplier;
 
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.TestModeUtil;
+import frc.robot.tuning.TuningManager;
 import frc.robot.Swerve.Swerve;
 import frc.robot.subsystems.Intake.Intake;
 import frc.robot.subsystems.Shooter.Flywheel.Flywheel;
@@ -72,6 +73,15 @@ public class Supervisor extends SubsystemBase {
     public void periodic() {
         if (TestModeUtil.isRealTest()) {
             stopAllForTest();
+            return;
+        }
+
+        // When tuning mode is active, subsystems are driven directly from the
+        // dashboard / TuningController. The Supervisor must not send competing commands.
+        if (TuningManager.isTuningMode()) {
+            currentMode = Mode.DONOTHING;
+            robotState.setSupervisorMode(currentMode);
+            Logger.recordOutput("Supervisor/Mode", "TUNING");
             return;
         }
 

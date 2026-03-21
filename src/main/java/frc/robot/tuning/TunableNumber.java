@@ -36,6 +36,11 @@ public class TunableNumber {
         return Math.abs(get() - defaultValue) > 1e-9;
     }
 
+    /** Programmatically set the value on the dashboard (used by TuningController). */
+    public void set(double value) {
+        SmartDashboard.putNumber(key, value);
+    }
+
     /** Get the NT key for logging purposes. */
     public String getKey() {
         return key;

@@ -2,7 +2,6 @@ package frc.robot.subsystems.Intake;
 
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.ProfiledPIDController;
-import edu.wpi.first.math.controller.SimpleMotorFeedforward;
 import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj.Timer;
@@ -17,7 +16,6 @@ public class Intake extends SubsystemBase {
     private final IntakeIOInputsAutoLogged inputs = new IntakeIOInputsAutoLogged();
 
     private final ProfiledPIDController extensionPID;
-    private final SimpleMotorFeedforward extensionFF;
 
     private double extensionGoalMeters;
     private double agitateStartTime = Timer.getFPGATimestamp();
@@ -37,11 +35,6 @@ public class Intake extends SubsystemBase {
                         Constants.Intake.EXTENSION_MAX_VELOCITY_METERS_PER_SEC,
                         Constants.Intake.EXTENSION_MAX_ACCELERATION_METERS_PER_SEC_SQ));
         extensionPID.setTolerance(Constants.Intake.POSITION_TOLERANCE_METERS);
-
-        extensionFF = new SimpleMotorFeedforward(
-                Constants.Intake.EXTENSION_kS,
-                Constants.Intake.EXTENSION_kV,
-                Constants.Intake.EXTENSION_kA);
 
         io.updateInputs(inputs);
         extensionGoalMeters = inputs.extensionPositionMeters;
@@ -142,6 +135,16 @@ public class Intake extends SubsystemBase {
         }
     }
 
+    /**
+     * Compute feedforward voltage from live TuningManager values.
+     * Replaces the old immutable SimpleMotorFeedforward.
+     */
+    private double computeFeedforward(double velocity) {
+        double kS = TuningManager.INTAKE_EXT_kS.get();
+        double kV = TuningManager.INTAKE_EXT_kV.get();
+        return kS * Math.signum(velocity) + kV * velocity;
+    }
+
     @Override
     public void periodic() {
         if (TestModeUtil.isRealTest()) {
@@ -166,7 +169,7 @@ public class Intake extends SubsystemBase {
         }
 
         double pidOutput = extensionPID.calculate(getExtensionMeters());
-        double ffOutput = extensionFF.calculate(extensionPID.getSetpoint().velocity);
+        double ffOutput = computeFeedforward(extensionPID.getSetpoint().velocity);
 
         double volts = MathUtil.clamp(pidOutput + ffOutput, -12.0, 12.0);
         io.setExtensionVoltage(volts);

@@ -4,12 +4,10 @@ import java.util.function.Supplier;
 
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.controller.SimpleMotorFeedforward;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
-import frc.robot.sim.SimConstants;
 import frc.robot.TestModeUtil;
 import frc.robot.subsystems.Shooter.ShooterConstants;
 import frc.robot.tuning.TuningManager;
@@ -21,7 +19,6 @@ public class Turret extends SubsystemBase {
 
     private final PIDController controller;
 
-    private final SimpleMotorFeedforward feedforward;
     private double goalVelocityFeedforwardRadPerSec = 0.0;
 
     @SuppressWarnings("unused")
@@ -38,31 +35,13 @@ public class Turret extends SubsystemBase {
         this.io = io;
         this.poseSupplier = poseSupplier;
 
-        boolean isReal = RobotBase.isReal();
-        double kP = isReal ? ShooterConstants.Turret.TURRET_kP : SimConstants.Tuning.Turret.TURRET_kP;
-        double kI = isReal ? ShooterConstants.Turret.TURRET_kI : SimConstants.Tuning.Turret.TURRET_kI;
-        double kD = isReal ? ShooterConstants.Turret.TURRET_kD : SimConstants.Tuning.Turret.TURRET_kD;
+        // Seed PID with TuningManager defaults (sim-aware via realOrSim).
+        // updateGainsFromDashboard() keeps these in sync every loop.
+        double kP = TuningManager.TURRET_kP.get();
+        double kI = TuningManager.TURRET_kI.get();
+        double kD = TuningManager.TURRET_kD.get();
 
         controller = new PIDController(kP, kI, kD);
-
-        double kS = isReal
-                ? ShooterConstants.Turret.TURRET_FEEDFORWARD_kS
-                : SimConstants.Tuning.Turret.TURRET_FEEDFORWARD_kS;
-        double kV = isReal
-                ? ShooterConstants.Turret.TURRET_FEEDFORWARD_kV
-                : SimConstants.Tuning.Turret.TURRET_FEEDFORWARD_kV;
-        double kA = isReal
-                ? ShooterConstants.Turret.TURRET_FEEDFORWARD_kA
-                : SimConstants.Tuning.Turret.TURRET_FEEDFORWARD_kA;
-        feedforward = new SimpleMotorFeedforward(kS, kV, kA);
-
-        // Provide a simulation fallback so the turret visibly moves even with untuned gains.
-        if (RobotBase.isSimulation()
-                && Math.abs(kP) < 1e-6
-                && Math.abs(kI) < 1e-6
-                && Math.abs(kD) < 1e-6) {
-            controller.setPID(8.0, 0.0, 0.4);
-        }
 
         controller.setTolerance(ShooterConstants.Turret.TURRET_POSITION_TOLERANCE_RAD);
         controller.setSetpoint(0.0);
@@ -130,7 +109,7 @@ public class Turret extends SubsystemBase {
         io.stop();
     }
 
-    /** Pull live PID/FF gains from the dashboard and apply them. */
+    /** Pull live PID gains from the dashboard and apply them. */
     private void updateGainsFromDashboard() {
         double newP = TuningManager.TURRET_kP.get();
         double newI = TuningManager.TURRET_kI.get();
@@ -140,6 +119,16 @@ public class Turret extends SubsystemBase {
                 || Math.abs(newD - controller.getD()) > 1e-9) {
             controller.setPID(newP, newI, newD);
         }
+    }
+
+    /**
+     * Compute feedforward voltage from live TuningManager values.
+     * Replaces the old immutable SimpleMotorFeedforward.
+     */
+    private double computeFeedforward(double velocityRadPerSec) {
+        double kS = TuningManager.TURRET_kS.get();
+        double kV = TuningManager.TURRET_kV.get();
+        return kS * Math.signum(velocityRadPerSec) + kV * velocityRadPerSec;
     }
 
     @Override
@@ -180,7 +169,7 @@ public class Turret extends SubsystemBase {
         }
 
         double pidOutput = controller.calculate(inputs.positionRad, goalAngleRad);
-        double ffVolts = feedforward.calculate(goalVelocityFeedforwardRadPerSec);
+        double ffVolts = computeFeedforward(goalVelocityFeedforwardRadPerSec);
         double volts = MathUtil.clamp(pidOutput + ffVolts, -12.0, 12.0);
 
         io.setVoltage(volts);
@@ -203,7 +192,6 @@ public class Turret extends SubsystemBase {
             return desiredAngleRad;
         }
 
-        double span = max - min;
         double twoPi = 2.0 * Math.PI;
 
         // Generate candidate wraps that land within the legal window.

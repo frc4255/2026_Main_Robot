@@ -2,12 +2,9 @@ package frc.robot.subsystems.Shooter.Flywheel;
 
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.controller.SimpleMotorFeedforward;
 import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.TestModeUtil;
-import frc.robot.sim.SimConstants;
-import frc.robot.subsystems.Shooter.ShooterConstants;
 import frc.robot.tuning.TuningManager;
 
 import org.littletonrobotics.junction.Logger;
@@ -30,8 +27,6 @@ public class Flywheel extends SubsystemBase{
 
     private final PIDController m_PIDController;
 
-    private final SimpleMotorFeedforward m_FeedforwardController;
-
     private boolean activated = false;
 
     private double flyWheelSpeedRequestRadPerSec = 0;
@@ -43,26 +38,12 @@ public class Flywheel extends SubsystemBase{
     public Flywheel(FlywheelIO io) {
         this.io = io;
 
-        boolean isReal = RobotBase.isReal();
-        double kP = isReal
-                ? ShooterConstants.FlyWheel.FLYWHEEL_kP
-                : SimConstants.Tuning.Flywheel.FLYWHEEL_kP;
-        double kD = isReal ? ShooterConstants.FlyWheel.FLYWHEEL_kD : 0.0;
-        double kS = isReal
-                ? ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kS
-                : SimConstants.Tuning.Flywheel.FLYWHEEL_FEEDFORWARD_kS;
-        double kV = isReal
-                ? ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kV
-                : SimConstants.Tuning.Flywheel.FLYWHEEL_FEEDFORWARD_kV;
-        double kA = isReal
-                ? ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kA
-                : SimConstants.Tuning.Flywheel.FLYWHEEL_FEEDFORWARD_kA;
+        // Seed PID with TuningManager defaults (sim-aware via realOrSim).
+        // updateGainsFromDashboard() keeps these in sync every loop.
+        double kP = TuningManager.FLYWHEEL_kP.get();
+        double kD = TuningManager.FLYWHEEL_kD.get();
 
         m_PIDController = new PIDController(perRpmToPerRadPerSec(kP), 0, perRpmToPerRadPerSec(kD));
-        m_FeedforwardController = new SimpleMotorFeedforward(
-                kS,
-                perRpmToPerRadPerSec(kV),
-                perRpmToPerRadPerSec(kA));
 
         m_PIDController.setTolerance(rpmToRadPerSec(200)); //TODO Tune this
     }
@@ -107,10 +88,21 @@ public class Flywheel extends SubsystemBase{
         Logger.processInputs("Flywheel", inputs);
     }
 
+    /**
+     * Compute feedforward voltage from live TuningManager values.
+     * Replaces the old immutable SimpleMotorFeedforward so kS/kV changes
+     * from the dashboard (or TuningController) take effect immediately.
+     */
+    private double computeFeedforward(double velocityRadPerSec) {
+        double kS = TuningManager.FLYWHEEL_kS.get();
+        double kV = perRpmToPerRadPerSec(TuningManager.FLYWHEEL_kV.get());
+        return kS * Math.signum(velocityRadPerSec) + kV * velocityRadPerSec;
+    }
+
     private void setFlywheelSpeed(double speedRequest) {
         double outputVolts =
             m_PIDController.calculate(getFlywheelRadPerSec(), speedRequest)
-                + m_FeedforwardController.calculate(speedRequest);
+                + computeFeedforward(speedRequest);
         io.setVoltage(MathUtil.clamp(outputVolts, -12.0, 12.0));
     }
 
@@ -145,6 +137,8 @@ public class Flywheel extends SubsystemBase{
             }
             Logger.recordOutput("Flywheel/TuningMode", true);
             Logger.recordOutput("Flywheel/TestRPM", testRPM);
+            // BUG FIX: log in tuning mode too — this is when you most need the data
+            logFlywheelState(rpmToRadPerSec(testRPM));
             return;
         }
         Logger.recordOutput("Flywheel/TuningMode", false);
@@ -155,11 +149,13 @@ public class Flywheel extends SubsystemBase{
         }
 
         setFlywheelSpeed(flyWheelSpeedRequestRadPerSec);
+        logFlywheelState(flyWheelSpeedRequestRadPerSec);
+    }
 
-        Logger.recordOutput("Flywheel/SetpointRadPerSec", flyWheelSpeedRequestRadPerSec);
+    private void logFlywheelState(double setpointRadPerSec) {
+        Logger.recordOutput("Flywheel/SetpointRadPerSec", setpointRadPerSec);
         Logger.recordOutput("Flywheel/MeasuredRadPerSec", getFlywheelRadPerSec());
-        Logger.recordOutput("Flywheel/ErrorRadPerSec",
-                flyWheelSpeedRequestRadPerSec - getFlywheelRadPerSec());
+        Logger.recordOutput("Flywheel/ErrorRadPerSec", setpointRadPerSec - getFlywheelRadPerSec());
         Logger.recordOutput("Flywheel/AtSetpoint", isReady());
     }
 }

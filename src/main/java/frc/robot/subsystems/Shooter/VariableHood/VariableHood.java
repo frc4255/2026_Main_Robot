@@ -2,12 +2,9 @@ package frc.robot.subsystems.Shooter.VariableHood;
 
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.controller.SimpleMotorFeedforward;
 import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.TestModeUtil;
-import frc.robot.sim.SimConstants;
-import frc.robot.subsystems.Shooter.ShooterConstants;
 import frc.robot.tuning.TuningManager;
 import org.littletonrobotics.junction.Logger;
 
@@ -21,7 +18,6 @@ public class VariableHood extends SubsystemBase {
 
     // PID/FF use radians, so no unit conversion helpers needed
     private final PIDController pid;
-    private final SimpleMotorFeedforward ff;
 
     private double angleRequestRad = 0.0;
     private boolean isZeroed = false;
@@ -33,30 +29,12 @@ public class VariableHood extends SubsystemBase {
     public VariableHood(VariableHoodIO io) {
         this.io = io;
 
-        boolean isReal = RobotBase.isReal();
-        double kP = isReal
-                ? ShooterConstants.VariableHood.VARIABLE_HOOD_kP
-                : SimConstants.Tuning.VariableHood.VARIABLE_HOOD_kP;
-        double kD = isReal ? 0.0 : SimConstants.Tuning.VariableHood.VARIABLE_HOOD_kD;
+        // Seed PID with TuningManager defaults (sim-aware via realOrSim).
+        double kP = TuningManager.HOOD_kP.get();
+        double kD = TuningManager.HOOD_kD.get();
 
         pid = new PIDController(kP, 0.0, kD);
-        ff = new SimpleMotorFeedforward(
-                isReal
-                        ? ShooterConstants.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kS
-                        : SimConstants.Tuning.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kS,
-                isReal
-                        ? ShooterConstants.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kV
-                        : SimConstants.Tuning.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kV,
-                isReal
-                        ? ShooterConstants.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kA
-                        : SimConstants.Tuning.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kA);
-
         pid.setTolerance(Math.toRadians(1.0)); // TODO: tune tolerance (radians)
-
-        // Provide a simulation fallback so the hood follows commands in sim with untuned gains.
-        if (RobotBase.isSimulation() && Math.abs(kP) < 1e-6 && Math.abs(kD) < 1e-6) {
-            pid.setPID(4.0, 0.0, 0.2);
-        }
     }
 
     public void setAngleDegrees(double angleDeg) {
@@ -97,12 +75,22 @@ public class VariableHood extends SubsystemBase {
         Logger.processInputs("VariableHood", inputs);
     }
 
+    /**
+     * Compute feedforward voltage from live TuningManager values.
+     * Replaces the old immutable SimpleMotorFeedforward.
+     */
+    private double computeFeedforward(double velocityRadPerSec) {
+        double kS = TuningManager.HOOD_kS.get();
+        double kV = TuningManager.HOOD_kV.get();
+        return kS * Math.signum(velocityRadPerSec) + kV * velocityRadPerSec;
+    }
+
     private void controlToSetpoint(double targetRad) {
         double current = inputs.positionRad;
         double pidVolts = pid.calculate(current, targetRad);
         // Desired velocity is zero (hold angle). If you add motion profiling,
         // pass desired velocity/accel into feedforward instead.
-        double ffVolts = ff.calculate(0.0);
+        double ffVolts = computeFeedforward(0.0);
         double volts = pidVolts + ffVolts;
         io.setVoltage(MathUtil.clamp(volts, -12.0, 12.0));
     }

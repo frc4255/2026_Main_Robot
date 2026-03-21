@@ -1,11 +1,10 @@
 package frc.robot.tuning;
 
+import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import frc.robot.Constants;
-import frc.robot.sim.SimConstants.Tuning.Flywheel;
+import frc.robot.sim.SimConstants;
 import frc.robot.subsystems.Shooter.ShooterConstants;
-
-import frc.robot.subsystems.Shooter.Flywheel.*;
 /**
  * Central registry for every tunable PID/FF/mechanism gain on the robot.
  *
@@ -14,55 +13,91 @@ import frc.robot.subsystems.Shooter.Flywheel.*;
  * can change any gain from AdvantageScope, Shuffleboard, or Glass and see the effect instantly —
  * no redeploy required.
  *
+ * <p>Defaults are sim-aware: when running in simulation, gains are seeded from
+ * {@link SimConstants.Tuning} so the sim works out of the box.
+ *
  * <p>After you find good values, copy them back into Constants.java / ShooterConstants.java so
  * they persist across reboots.
  */
 public final class TuningManager {
     private TuningManager() {}
 
+    /** Pick the correct default for the current runtime (real hardware vs simulation). */
+    private static double realOrSim(double real, double sim) {
+        return RobotBase.isReal() ? real : sim;
+    }
+
     // ────────────────────────── FLYWHEEL ──────────────────────────
     public static final TunableNumber FLYWHEEL_kP =
-            new TunableNumber("Flywheel/kP", ShooterConstants.FlyWheel.FLYWHEEL_kP);
+            new TunableNumber("Flywheel/kP", realOrSim(
+                    ShooterConstants.FlyWheel.FLYWHEEL_kP,
+                    SimConstants.Tuning.Flywheel.FLYWHEEL_kP));
     /** kD rejects ball-hit disturbances: the sudden speed drop creates a large d(error)/dt spike
      *  that kD immediately counteracts with a corrective voltage. Tune upward after kP is set. */
     public static final TunableNumber FLYWHEEL_kD =
-            new TunableNumber("Flywheel/kD", ShooterConstants.FlyWheel.FLYWHEEL_kD);
+            new TunableNumber("Flywheel/kD", realOrSim(
+                    ShooterConstants.FlyWheel.FLYWHEEL_kD, 0.0));
     public static final TunableNumber FLYWHEEL_kS =
-            new TunableNumber("Flywheel/kS", ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kS);
+            new TunableNumber("Flywheel/kS", realOrSim(
+                    ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kS,
+                    SimConstants.Tuning.Flywheel.FLYWHEEL_FEEDFORWARD_kS));
     public static final TunableNumber FLYWHEEL_kV =
-            new TunableNumber("Flywheel/kV", ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kV);
+            new TunableNumber("Flywheel/kV", realOrSim(
+                    ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kV,
+                    SimConstants.Tuning.Flywheel.FLYWHEEL_FEEDFORWARD_kV));
     public static final TunableNumber FLYWHEEL_kA =
-            new TunableNumber("Flywheel/kA", ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kA);
+            new TunableNumber("Flywheel/kA", realOrSim(
+                    ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kA,
+                    SimConstants.Tuning.Flywheel.FLYWHEEL_FEEDFORWARD_kA));
     /** Manually command a flywheel RPM for testing (0 = use supervisor). */
     public static final TunableNumber FLYWHEEL_TEST_RPM =
             new TunableNumber("Flywheel/TestRPM", 0);
 
     // ────────────────────────── TURRET ──────────────────────────
     public static final TunableNumber TURRET_kP =
-            new TunableNumber("Turret/kP", ShooterConstants.Turret.TURRET_kP);
+            new TunableNumber("Turret/kP", realOrSim(
+                    ShooterConstants.Turret.TURRET_kP,
+                    SimConstants.Tuning.Turret.TURRET_kP));
     public static final TunableNumber TURRET_kI =
-            new TunableNumber("Turret/kI", ShooterConstants.Turret.TURRET_kI);
+            new TunableNumber("Turret/kI", realOrSim(
+                    ShooterConstants.Turret.TURRET_kI,
+                    SimConstants.Tuning.Turret.TURRET_kI));
     public static final TunableNumber TURRET_kD =
-            new TunableNumber("Turret/kD", ShooterConstants.Turret.TURRET_kD);
+            new TunableNumber("Turret/kD", realOrSim(
+                    ShooterConstants.Turret.TURRET_kD,
+                    SimConstants.Tuning.Turret.TURRET_kD));
     public static final TunableNumber TURRET_kS =
-            new TunableNumber("Turret/kS", ShooterConstants.Turret.TURRET_FEEDFORWARD_kS);
+            new TunableNumber("Turret/kS", realOrSim(
+                    ShooterConstants.Turret.TURRET_FEEDFORWARD_kS,
+                    SimConstants.Tuning.Turret.TURRET_FEEDFORWARD_kS));
     public static final TunableNumber TURRET_kV =
-            new TunableNumber("Turret/kV", ShooterConstants.Turret.TURRET_FEEDFORWARD_kV);
+            new TunableNumber("Turret/kV", realOrSim(
+                    ShooterConstants.Turret.TURRET_FEEDFORWARD_kV,
+                    SimConstants.Tuning.Turret.TURRET_FEEDFORWARD_kV));
     public static final TunableNumber TURRET_kA =
-            new TunableNumber("Turret/kA", ShooterConstants.Turret.TURRET_FEEDFORWARD_kA);
+            new TunableNumber("Turret/kA", realOrSim(
+                    ShooterConstants.Turret.TURRET_FEEDFORWARD_kA,
+                    SimConstants.Tuning.Turret.TURRET_FEEDFORWARD_kA));
     /** Manually command a turret angle for testing (NaN = use auto-aim). */
     public static final TunableNumber TURRET_TEST_ANGLE_DEG =
             new TunableNumber("Turret/TestAngleDeg", Double.NaN);
 
     // ────────────────────────── VARIABLE HOOD ──────────────────────────
     public static final TunableNumber HOOD_kP =
-            new TunableNumber("Hood/kP", ShooterConstants.VariableHood.VARIABLE_HOOD_kP);
+            new TunableNumber("Hood/kP", realOrSim(
+                    ShooterConstants.VariableHood.VARIABLE_HOOD_kP,
+                    SimConstants.Tuning.VariableHood.VARIABLE_HOOD_kP));
     public static final TunableNumber HOOD_kD =
-            new TunableNumber("Hood/kD", 0.0);
+            new TunableNumber("Hood/kD", realOrSim(
+                    0.0, SimConstants.Tuning.VariableHood.VARIABLE_HOOD_kD));
     public static final TunableNumber HOOD_kS =
-            new TunableNumber("Hood/kS", ShooterConstants.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kS);
+            new TunableNumber("Hood/kS", realOrSim(
+                    ShooterConstants.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kS,
+                    SimConstants.Tuning.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kS));
     public static final TunableNumber HOOD_kV =
-            new TunableNumber("Hood/kV", ShooterConstants.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kV);
+            new TunableNumber("Hood/kV", realOrSim(
+                    ShooterConstants.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kV,
+                    SimConstants.Tuning.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kV));
     /** Manually command a hood angle for testing (NaN = use supervisor). */
     public static final TunableNumber HOOD_TEST_ANGLE_DEG =
             new TunableNumber("Hood/TestAngleDeg", Double.NaN);

@@ -2,7 +2,6 @@ package frc.robot.subsystems.Spindexer;
 
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.ProfiledPIDController;
-import edu.wpi.first.math.controller.SimpleMotorFeedforward;
 import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.math.util.Units;
 import edu.wpi.first.wpilibj.RobotBase;
@@ -17,7 +16,6 @@ public class Spindexer extends SubsystemBase {
     private final SpindexerIOInputsAutoLogged inputs = new SpindexerIOInputsAutoLogged();
 
     private final ProfiledPIDController spindexerVelocityPID;
-    private final SimpleMotorFeedforward spindexerVelocityFF;
     private double spindexerVelocityGoalRadPerSec;
 
     public Spindexer() {
@@ -36,10 +34,6 @@ public class Spindexer extends SubsystemBase {
                         Units.rotationsToRadians(Constants.Spindexer.SPINDEXER_MAX_ACCELERATION_REV_PER_SEC_SQ)));
         spindexerVelocityPID.setTolerance(
                 Units.rotationsToRadians(Constants.Spindexer.SPINDEXER_VELOCITY_TOLERANCE_REV_PER_SEC));
-        spindexerVelocityFF = new SimpleMotorFeedforward(
-                Constants.Spindexer.SPINDEXER_kS,
-                Constants.Spindexer.SPINDEXER_kV,
-                Constants.Spindexer.SPINDEXER_kA);
         spindexerVelocityGoalRadPerSec = 0.0;
         spindexerVelocityPID.reset(0.0);
     }
@@ -113,6 +107,16 @@ public class Spindexer extends SubsystemBase {
         }
     }
 
+    /**
+     * Compute feedforward voltage from live TuningManager values.
+     * Replaces the old immutable SimpleMotorFeedforward.
+     */
+    private double computeFeedforward(double velocity) {
+        double kS = TuningManager.SPINDEXER_kS.get();
+        double kV = TuningManager.SPINDEXER_kV.get();
+        return kS * Math.signum(velocity) + kV * velocity;
+    }
+
     @Override
     public void periodic() {
         if (TestModeUtil.isRealTest()) {
@@ -137,7 +141,7 @@ public class Spindexer extends SubsystemBase {
         }
 
         double pidOutput = spindexerVelocityPID.calculate(getSpindexerVelocityRadPerSec());
-        double ffOutput = spindexerVelocityFF.calculate(spindexerVelocityPID.getSetpoint().position);
+        double ffOutput = computeFeedforward(spindexerVelocityPID.getSetpoint().position);
         double volts = MathUtil.clamp(pidOutput + ffOutput, -12.0, 12.0);
         io.setSpindexerVoltage(volts);
 
