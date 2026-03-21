@@ -27,7 +27,6 @@ import frc.robot.commands.Intake.*;
 import frc.robot.commands.Spindexer.RequestSpindexerVelocity;
 import frc.robot.commands.Spindexer.RunSpindexerForward;
 import frc.robot.sim.SimConstants;
-import frc.robot.tuning.TuningController;
 import frc.robot.tuning.TuningManager;
 import frc.robot.subsystems.Intake.Intake;
 import frc.robot.subsystems.Shooter.Flywheel.Flywheel;
@@ -102,10 +101,6 @@ public class RobotContainer {
     /* Test Controller */
     private final CommandXboxController testController = new CommandXboxController(1);
 
-    /* Tuning Controller — reads from same port as testController but uses raw HID,
-     * so gain adjustments happen via physical buttons instead of typing in Elastic. */
-    private final TuningController tuningController = new TuningController(1);
-
     /* Auto Chooser */
     private final SendableChooser<Command> autoChooser = new SendableChooser<>();
 
@@ -175,29 +170,22 @@ public class RobotContainer {
         configureTestBindings();
     }
 
-    /** Test controller (port 1) for manual overrides and direct subsystem control.
-     *  All bindings are gated behind !TuningMode so they don't conflict with the
-     *  TuningController which uses the same buttons for gain adjustment. */
+    /** Test controller (port 1) for manual overrides and direct subsystem control. */
     private void configureTestBindings() {
-        // Gate: these bindings only fire when NOT in tuning mode.
-        // In tuning mode, the same buttons (bumpers, d-pad, Y/A/X) are used by
-        // TuningController for gain selection and adjustment.
-        Trigger notTuning = new Trigger(() -> !TuningManager.isTuningMode());
-
         // POV: manual supervisor mode overrides
-        testController.povRight().and(notTuning).onTrue(new SetSupervisorMode(supervisor, Supervisor.Mode.POST_SHOOT));
-        testController.povLeft().and(notTuning).onTrue(new SetSupervisorMode(supervisor, Supervisor.Mode.EJECTING));
-        testController.povDown().and(notTuning).onTrue(new ToggleStowedMode(supervisor));
-        testController.povUp().and(notTuning).onTrue(new ClearSupervisorOverride(supervisor));
+        testController.povRight().onTrue(new SetSupervisorMode(supervisor, Supervisor.Mode.POST_SHOOT));
+        testController.povLeft().onTrue(new SetSupervisorMode(supervisor, Supervisor.Mode.EJECTING));
+        testController.povDown().onTrue(new ToggleStowedMode(supervisor));
+        testController.povUp().onTrue(new ClearSupervisorOverride(supervisor));
 
         // Direct spindexer control on test controller triggers
-        testController.rightTrigger(Constants.DRIVER_TRIGGER_THRESHOLD).and(notTuning).whileTrue(
+        testController.rightTrigger(Constants.DRIVER_TRIGGER_THRESHOLD).whileTrue(
                 new ParallelCommandGroup(
                     new RequestSpindexerVelocity(
                         s_Spindexer,
                         Math.abs(Constants.Spindexer.SPINDEXER_VELOCITY_REV_PER_SEC)),
                     new InstantCommand(() -> s_Spindexer.runRoller())));
-        testController.leftTrigger(Constants.DRIVER_TRIGGER_THRESHOLD).and(notTuning).whileTrue(
+        testController.leftTrigger(Constants.DRIVER_TRIGGER_THRESHOLD).whileTrue(
                 new ParallelCommandGroup(
                     new RequestSpindexerVelocity(
                         s_Spindexer,
@@ -205,13 +193,13 @@ public class RobotContainer {
                     new InstantCommand(() -> s_Spindexer.stopRoller())));
 
         // Manual intake control
-        testController.y().and(notTuning).onTrue(new InstantCommand(() -> s_Intake.intakeFuel()));
-        testController.x().and(notTuning).onTrue(new InstantCommand(() -> s_Intake.stopRoller()));
-        testController.leftBumper().and(notTuning).onTrue(new RetractIntake(s_Intake));
-        testController.rightBumper().and(notTuning).onTrue(new ExtendIntakeFull(s_Intake));
+        testController.y().onTrue(new InstantCommand(() -> s_Intake.intakeFuel()));
+        testController.x().onTrue(new InstantCommand(() -> s_Intake.stopRoller()));
+        testController.leftBumper().onTrue(new RetractIntake(s_Intake));
+        testController.rightBumper().onTrue(new ExtendIntakeFull(s_Intake));
 
         // Shuttle override cycle
-        testController.a().and(notTuning).onTrue(new InstantCommand(robotState::cycleShuttleOverride));
+        testController.a().onTrue(new InstantCommand(robotState::cycleShuttleOverride));
     }
 
     private double getRealAxis(int axis, DoubleSupplier mappedAxis) {
@@ -291,8 +279,4 @@ public class RobotContainer {
         return driver;
     }
 
-    /** Called from Robot.robotPeriodic() — reads test controller for gain adjustments. */
-    public void updateTuning() {
-        tuningController.update();
-    }
 }
