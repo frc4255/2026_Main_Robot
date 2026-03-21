@@ -33,8 +33,10 @@ public class ShooterConstants {
         public static final double TURRET_ENCODER_GEAR_RATIO = 1.0;
 
         // Mechanical soft limits for the turret pivot (radians). Update after on-robot testing.
-        public static final double MIN_ANGLE_RAD = 0.0; // 0 deg
-        public static final double MAX_ANGLE_RAD = Math.toRadians(270.0); // 270 deg usable range
+        // 370 deg span (5 deg overlap past +-180) gives a hysteresis zone so wrap-around
+        // is stable and does not thrash when the target oscillates near the +-180 seam.
+        public static final double MIN_ANGLE_RAD = Math.toRadians(-185.0); // -185 deg
+        public static final double MAX_ANGLE_RAD = Math.toRadians(185.0);  // +185 deg
 
         // Profiled PID gains and motion constraints (radians). TODO: tune on robot.
         public static final double TURRET_kP = 0.0;

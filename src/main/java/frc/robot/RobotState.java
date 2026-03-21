@@ -31,8 +31,6 @@ public class RobotState {
             double unwrappedGoalRad,
             double desiredVelocityRadPerSec) {}
 
-    private static final double TURRET_MIN_RAD = 0.0;
-    private static final double TURRET_MAX_RAD = Units.degreesToRadians(270.0);
     private static final double TURRET_MARGIN_RAD = Units.degreesToRadians(2.0);
     private static final double TWO_PI = 2.0 * Math.PI;
 
@@ -165,8 +163,8 @@ public class RobotState {
             turretGoalInitialized = true;
         }
 
-        double min = Math.max(TURRET_MIN_RAD, ShooterConstants.Turret.MIN_ANGLE_RAD) + TURRET_MARGIN_RAD;
-        double max = Math.min(TURRET_MAX_RAD, ShooterConstants.Turret.MAX_ANGLE_RAD) - TURRET_MARGIN_RAD;
+        double min = ShooterConstants.Turret.MIN_ANGLE_RAD + TURRET_MARGIN_RAD;
+        double max = ShooterConstants.Turret.MAX_ANGLE_RAD - TURRET_MARGIN_RAD;
         boolean foundInRange = false;
         int selectedK = lastTurretWrapK;
         double bestCandidate = robotRelativeSetpoint + selectedK * TWO_PI;
