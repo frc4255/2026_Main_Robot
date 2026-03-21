@@ -48,7 +48,7 @@ public class TurretIOReal implements TurretIO {
         lastTimestamp = now;
 
         double motorRotations = turretMotor.getPosition().getValueAsDouble();
-        double measuredPositionRad = (motorRotations / ShooterConstants.Turret.TURRET_ENCODER_GEAR_RATIO) * TWO_PI;
+        double measuredPositionRad = (motorRotations / ShooterConstants.Turret.TURRET_MOTOR_GEAR_RATIO) * TWO_PI;
 
         if (ShooterConstants.Turret.MAX_ANGLE_RAD > ShooterConstants.Turret.MIN_ANGLE_RAD) {
             measuredPositionRad = MathUtil.clamp(

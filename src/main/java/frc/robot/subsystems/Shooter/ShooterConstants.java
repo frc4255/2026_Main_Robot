@@ -15,34 +15,37 @@ public class ShooterConstants {
         public static final double FLYWHEEL_FEEDFORWARD_kS = 0.0; //TODO tune this
         public static final double FLYWHEEL_FEEDFORWARD_kA = 0.0; //TODO tune this
 
-        public static final int FLYWHEEL_MOTOR_ID = 30; //TODO set this to real CAN ID
+        public static final int FLYWHEEL_MOTOR_ID_0 = 32;
+        public static final int FLYWHEEL_MOTOR_ID_1 = 33; //TODO set this to real CAN ID
 
         /** Stator current limit to prevent brownouts during high-MOI spin-up (amps). */
         public static final double STATOR_CURRENT_LIMIT = 60.0; //TODO tune
         /** Supply current limit to protect the battery bus (amps). */
         public static final double SUPPLY_CURRENT_LIMIT = 40.0; //TODO tune
         /** Voltage ramp period to soften spin-up current spikes (seconds). */
-        public static final double VOLTAGE_RAMP_SECONDS = 0.25; //TODO tune
+        public static final double VOLTAGE_RAMP_SECONDS = 0.2; //TODO tune
     }
 
     public class Turret {
-        public static final int TURRET_MOTOR_ID = 31; //TODO set this to real CAN ID
+        public static final int TURRET_MOTOR_ID = 30; //TODO set this to real CAN ID
 
         // Gear ratio: motor rotations per one full turret output rotation.
         // Update once mechanical gear ratios are finalized.
         public static final double TURRET_ENCODER_GEAR_RATIO = 1.0;
 
+        public static final double TURRET_MOTOR_GEAR_RATIO = 23.7500; //For every 1 spin of turret, 23.75 spins of motor
+
         // Mechanical soft limits for the turret pivot (radians). Update after on-robot testing.
         // 370 deg span (5 deg overlap past +-180) gives a hysteresis zone so wrap-around
         // is stable and does not thrash when the target oscillates near the +-180 seam.
-        public static final double MIN_ANGLE_RAD = Math.toRadians(-185.0); // -185 deg
-        public static final double MAX_ANGLE_RAD = Math.toRadians(185.0);  // +185 deg
+        public static final double MIN_ANGLE_RAD = Math.toRadians(0); // -185 deg
+        public static final double MAX_ANGLE_RAD = Math.toRadians(360.0);  // +185 deg
 
         // Profiled PID gains and motion constraints (radians). TODO: tune on robot.
         public static final double TURRET_kP = 0.0;
         public static final double TURRET_kI = 0.0;
         public static final double TURRET_kD = 0.0;
-        public static final double TURRET_MAX_VELOCITY_RAD_PER_SEC = Math.toRadians(180.0);
+        public static final double TURRET_MAX_VELOCITY_RAD_PER_SEC = Math.toRadians(360.0);
         public static final double TURRET_MAX_ACCELERATION_RAD_PER_SEC_SQ = Math.toRadians(360.0);
         public static final double TURRET_POSITION_TOLERANCE_RAD = Math.toRadians(1.0);
 
@@ -54,7 +57,7 @@ public class ShooterConstants {
     }
 
     public class VariableHood {
-        public static final int VARIABLE_HOOD_MOTOR_ID = 33; //TODO set this to real CAN ID
+        public static final int VARIABLE_HOOD_MOTOR_ID = 31; //TODO set this to real CAN ID
 
         // PID/FF gains for hood angle (radians). TODO: tune these.
         public static final double VARIABLE_HOOD_kP = 0.0;

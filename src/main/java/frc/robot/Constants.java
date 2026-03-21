@@ -121,7 +121,7 @@ public final class Constants {
             public static final int canCoderID = 0;
             public static final boolean driveMotorInverted = false;
             public static final boolean angleMotorInverted = true;
-            public static final Rotation2d angleOffset = Rotation2d.fromRotations(-0.495361  );
+            public static final Rotation2d angleOffset = Rotation2d.fromRotations(-0.495361);
             public static final SwerveModuleConstants constants = 
                 new SwerveModuleConstants(
                         driveMotorID,
@@ -224,8 +224,8 @@ public final class Constants {
         public static final double EXTENSION_kS = 1; //TODO TUNE
         public static final double EXTENSION_kV = 1 / RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
         public static final double EXTENSION_kA = 0.0 / RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
-        public static final double EXTENSION_MAX_VELOCITY_METERS_PER_SEC = 5 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
-        public static final double EXTENSION_MAX_ACCELERATION_METERS_PER_SEC_SQ = 3 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
+        public static final double EXTENSION_MAX_VELOCITY_METERS_PER_SEC = 2 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
+        public static final double EXTENSION_MAX_ACCELERATION_METERS_PER_SEC_SQ = 1 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
         public static final double POSITION_TOLERANCE_METERS = .01 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
         public static final double AGITATE_AMPLITUDE_METERS = 0.5 * RACK_METERS_PER_MOTOR_ROTATION;
         public static final double AGITATE_PERIOD_SEC = 0.75;

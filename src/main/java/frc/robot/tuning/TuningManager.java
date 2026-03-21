@@ -2,8 +2,10 @@ package frc.robot.tuning;
 
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import frc.robot.Constants;
+import frc.robot.sim.SimConstants.Tuning.Flywheel;
 import frc.robot.subsystems.Shooter.ShooterConstants;
 
+import frc.robot.subsystems.Shooter.Flywheel.*;
 /**
  * Central registry for every tunable PID/FF/mechanism gain on the robot.
  *
@@ -33,7 +35,7 @@ public final class TuningManager {
             new TunableNumber("Flywheel/kA", ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kA);
     /** Manually command a flywheel RPM for testing (0 = use supervisor). */
     public static final TunableNumber FLYWHEEL_TEST_RPM =
-            new TunableNumber("Flywheel/TestRPM", 0.0);
+            new TunableNumber("Flywheel/TestRPM", 0);
 
     // ────────────────────────── TURRET ──────────────────────────
     public static final TunableNumber TURRET_kP =
