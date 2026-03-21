@@ -12,6 +12,7 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.sim.SimConstants;
 import frc.robot.TestModeUtil;
 import frc.robot.subsystems.Shooter.ShooterConstants;
+import frc.robot.tuning.TuningManager;
 import org.littletonrobotics.junction.Logger;
 
 public class Pivot extends SubsystemBase {
@@ -125,13 +126,39 @@ public class Pivot extends SubsystemBase {
         io.stop();
     }
 
+    /** Pull live PID/FF gains from the dashboard and apply them. */
+    private void updateGainsFromDashboard() {
+        double newP = TuningManager.PIVOT_kP.get();
+        double newI = TuningManager.PIVOT_kI.get();
+        double newD = TuningManager.PIVOT_kD.get();
+        if (Math.abs(newP - controller.getP()) > 1e-9
+                || Math.abs(newI - controller.getI()) > 1e-9
+                || Math.abs(newD - controller.getD()) > 1e-9) {
+            controller.setPID(newP, newI, newD);
+        }
+    }
+
     @Override
     public void periodic() {
         updateInputs();
+        updateGainsFromDashboard();
+
         if (TestModeUtil.isRealTest()) {
             io.stop();
             return;
         }
+
+        // Tuning mode: dashboard angle overrides auto-aim
+        if (TuningManager.isTuningMode()) {
+            double testDeg = TuningManager.PIVOT_TEST_ANGLE_DEG.get();
+            if (!Double.isNaN(testDeg)) {
+                setGoalDegrees(testDeg);
+            }
+            Logger.recordOutput("Pivot/TuningMode", true);
+        } else {
+            Logger.recordOutput("Pivot/TuningMode", false);
+        }
+
         runController();
     }
 

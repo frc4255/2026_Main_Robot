@@ -9,6 +9,7 @@ import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants;
 import frc.robot.TestModeUtil;
+import frc.robot.tuning.TuningManager;
 import org.littletonrobotics.junction.Logger;
 
 public class Intake extends SubsystemBase {
@@ -129,6 +130,18 @@ public class Intake extends SubsystemBase {
         intakeFuel();
     }
 
+    /** Pull live PID gains from the dashboard and apply them. */
+    private void updateGainsFromDashboard() {
+        double newP = TuningManager.INTAKE_EXT_kP.get();
+        double newI = TuningManager.INTAKE_EXT_kI.get();
+        double newD = TuningManager.INTAKE_EXT_kD.get();
+        if (Math.abs(newP - extensionPID.getP()) > 1e-9
+                || Math.abs(newI - extensionPID.getI()) > 1e-9
+                || Math.abs(newD - extensionPID.getD()) > 1e-9) {
+            extensionPID.setPID(newP, newI, newD);
+        }
+    }
+
     @Override
     public void periodic() {
         if (TestModeUtil.isRealTest()) {
@@ -139,6 +152,18 @@ public class Intake extends SubsystemBase {
 
         io.updateInputs(inputs);
         Logger.processInputs("Intake", inputs);
+        updateGainsFromDashboard();
+
+        // Tuning mode: dashboard position overrides supervisor
+        if (TuningManager.isTuningMode()) {
+            double testPos = TuningManager.INTAKE_TEST_POSITION_METERS.get();
+            if (!Double.isNaN(testPos)) {
+                setExtensionGoal(testPos);
+            }
+            Logger.recordOutput("Intake/TuningMode", true);
+        } else {
+            Logger.recordOutput("Intake/TuningMode", false);
+        }
 
         double pidOutput = extensionPID.calculate(getExtensionMeters());
         double ffOutput = extensionFF.calculate(extensionPID.getSetpoint().velocity);
@@ -149,6 +174,8 @@ public class Intake extends SubsystemBase {
         Logger.recordOutput("Intake/ExtensionPositionMeters", getExtensionMeters());
         Logger.recordOutput("Intake/ExtensionGoalMeters", extensionGoalMeters);
         Logger.recordOutput("Intake/ExtensionOutputVolts", volts);
+        Logger.recordOutput("Intake/PIDVolts", pidOutput);
+        Logger.recordOutput("Intake/FFVolts", ffOutput);
         Logger.recordOutput("Intake/RollerCurrent", getRollerCurrent());
         Logger.recordOutput("Intake/ExtensionCurrentAmps", getExtensionCurrent());
     }

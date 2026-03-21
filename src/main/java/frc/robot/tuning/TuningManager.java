@@ -1,0 +1,129 @@
+package frc.robot.tuning;
+
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
+import frc.robot.Constants;
+import frc.robot.subsystems.Shooter.ShooterConstants;
+
+/**
+ * Central registry for every tunable PID/FF/mechanism gain on the robot.
+ *
+ * <p>Every gain is published to SmartDashboard under {@code Tuning/<Subsystem>/<Gain>} at robot
+ * startup, and subsystems read them back each loop via {@link TunableNumber#get()}. This means you
+ * can change any gain from AdvantageScope, Shuffleboard, or Glass and see the effect instantly —
+ * no redeploy required.
+ *
+ * <p>After you find good values, copy them back into Constants.java / ShooterConstants.java so
+ * they persist across reboots.
+ */
+public final class TuningManager {
+    private TuningManager() {}
+
+    // ────────────────────────── FLYWHEEL ──────────────────────────
+    public static final TunableNumber FLYWHEEL_kP =
+            new TunableNumber("Flywheel/kP", ShooterConstants.FlyWheel.FLYWHEEL_kP);
+    public static final TunableNumber FLYWHEEL_kS =
+            new TunableNumber("Flywheel/kS", ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kS);
+    public static final TunableNumber FLYWHEEL_kV =
+            new TunableNumber("Flywheel/kV", ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kV);
+    public static final TunableNumber FLYWHEEL_kA =
+            new TunableNumber("Flywheel/kA", ShooterConstants.FlyWheel.FLYWHEEL_FEEDFORWARD_kA);
+    /** Manually command a flywheel RPM for testing (0 = use supervisor). */
+    public static final TunableNumber FLYWHEEL_TEST_RPM =
+            new TunableNumber("Flywheel/TestRPM", 0.0);
+
+    // ────────────────────────── PIVOT (TURRET) ──────────────────────────
+    public static final TunableNumber PIVOT_kP =
+            new TunableNumber("Pivot/kP", ShooterConstants.Pivot.PIVOT_kP);
+    public static final TunableNumber PIVOT_kI =
+            new TunableNumber("Pivot/kI", ShooterConstants.Pivot.PIVOT_kI);
+    public static final TunableNumber PIVOT_kD =
+            new TunableNumber("Pivot/kD", ShooterConstants.Pivot.PIVOT_kD);
+    public static final TunableNumber PIVOT_kS =
+            new TunableNumber("Pivot/kS", ShooterConstants.Pivot.PIVOT_FEEDFORWARD_kS);
+    public static final TunableNumber PIVOT_kV =
+            new TunableNumber("Pivot/kV", ShooterConstants.Pivot.PIVOT_FEEDFORWARD_kV);
+    public static final TunableNumber PIVOT_kA =
+            new TunableNumber("Pivot/kA", ShooterConstants.Pivot.PIVOT_FEEDFORWARD_kA);
+    /** Manually command a turret angle for testing (NaN = use auto-aim). */
+    public static final TunableNumber PIVOT_TEST_ANGLE_DEG =
+            new TunableNumber("Pivot/TestAngleDeg", Double.NaN);
+
+    // ────────────────────────── VARIABLE HOOD ──────────────────────────
+    public static final TunableNumber HOOD_kP =
+            new TunableNumber("Hood/kP", ShooterConstants.VariableHood.VARIABLE_HOOD_kP);
+    public static final TunableNumber HOOD_kD =
+            new TunableNumber("Hood/kD", 0.0);
+    public static final TunableNumber HOOD_kS =
+            new TunableNumber("Hood/kS", ShooterConstants.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kS);
+    public static final TunableNumber HOOD_kV =
+            new TunableNumber("Hood/kV", ShooterConstants.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kV);
+    /** Manually command a hood angle for testing (NaN = use supervisor). */
+    public static final TunableNumber HOOD_TEST_ANGLE_DEG =
+            new TunableNumber("Hood/TestAngleDeg", Double.NaN);
+
+    // ────────────────────────── INTAKE ──────────────────────────
+    public static final TunableNumber INTAKE_EXT_kP =
+            new TunableNumber("Intake/Extension_kP", Constants.Intake.EXTENSION_kP);
+    public static final TunableNumber INTAKE_EXT_kI =
+            new TunableNumber("Intake/Extension_kI", Constants.Intake.EXTENSION_kI);
+    public static final TunableNumber INTAKE_EXT_kD =
+            new TunableNumber("Intake/Extension_kD", Constants.Intake.EXTENSION_kD);
+    public static final TunableNumber INTAKE_EXT_kS =
+            new TunableNumber("Intake/Extension_kS", Constants.Intake.EXTENSION_kS);
+    public static final TunableNumber INTAKE_EXT_kV =
+            new TunableNumber("Intake/Extension_kV", Constants.Intake.EXTENSION_kV);
+    public static final TunableNumber INTAKE_ROLLER_SPEED =
+            new TunableNumber("Intake/RollerSpeed", Constants.Intake.INTAKE_SPEED);
+    /** Manually command an intake position for testing (NaN = use supervisor). */
+    public static final TunableNumber INTAKE_TEST_POSITION_METERS =
+            new TunableNumber("Intake/TestPositionMeters", Double.NaN);
+
+    // ────────────────────────── SPINDEXER ──────────────────────────
+    public static final TunableNumber SPINDEXER_kP =
+            new TunableNumber("Spindexer/kP", Constants.Spindexer.SPINDEXER_kP);
+    public static final TunableNumber SPINDEXER_kI =
+            new TunableNumber("Spindexer/kI", Constants.Spindexer.SPINDEXER_kI);
+    public static final TunableNumber SPINDEXER_kD =
+            new TunableNumber("Spindexer/kD", Constants.Spindexer.SPINDEXER_kD);
+    public static final TunableNumber SPINDEXER_kS =
+            new TunableNumber("Spindexer/kS", Constants.Spindexer.SPINDEXER_kS);
+    public static final TunableNumber SPINDEXER_kV =
+            new TunableNumber("Spindexer/kV", Constants.Spindexer.SPINDEXER_kV);
+    public static final TunableNumber SPINDEXER_ROLLER_SPEED =
+            new TunableNumber("Spindexer/RollerSpeed", Constants.Spindexer.ROLLER_SPEED);
+    /** Manually command a spindexer velocity for testing (NaN = use supervisor). */
+    public static final TunableNumber SPINDEXER_TEST_VEL_RPS =
+            new TunableNumber("Spindexer/TestVelocityRPS", Double.NaN);
+
+    // ────────────────────────── SWERVE DRIVE ──────────────────────────
+    public static final TunableNumber SWERVE_DRIVE_kP =
+            new TunableNumber("Swerve/Drive_kP", Constants.Swerve.driveKP);
+    public static final TunableNumber SWERVE_DRIVE_kS =
+            new TunableNumber("Swerve/Drive_kS", Constants.Swerve.driveKS);
+    public static final TunableNumber SWERVE_DRIVE_kV =
+            new TunableNumber("Swerve/Drive_kV", Constants.Swerve.driveKV);
+    public static final TunableNumber SWERVE_DRIVE_kA =
+            new TunableNumber("Swerve/Drive_kA", Constants.Swerve.driveKA);
+
+    // ────────────────────────── GLOBAL TEST ENABLE ──────────────────────────
+    /**
+     * When true, subsystems read from "Test" TunableNumbers instead of supervisor commands.
+     * This lets you manually exercise each mechanism from the dashboard without touching a
+     * controller.
+     */
+    public static final TunableNumber TUNING_MODE_ENABLED =
+            new TunableNumber("Global/TuningModeEnabled", 0.0);
+
+    /** Convenience: is tuning mode active? */
+    public static boolean isTuningMode() {
+        return TUNING_MODE_ENABLED.get() > 0.5;
+    }
+
+    /**
+     * Call once in robotInit() to force all keys to publish.
+     * Static initializers handle this, but calling this method ensures class loading happens early.
+     */
+    public static void initialize() {
+        SmartDashboard.putBoolean("Tuning/Initialized", true);
+    }
+}

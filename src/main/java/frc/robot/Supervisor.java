@@ -27,7 +27,7 @@ public class Supervisor extends SubsystemBase {
     private final LEDs leds;
     private final RobotState robotState;
 
-    private final DoubleSupplier rightTriggerSupplier;
+    private final BooleanSupplier shootSupplier;
     private final DoubleSupplier leftTriggerSupplier;
     private final BooleanSupplier ejectSupplier;
     private final BooleanSupplier stowToggleSupplier;
@@ -48,7 +48,7 @@ public class Supervisor extends SubsystemBase {
             Flywheel flywheel,
             LEDs leds,
             RobotState robotState,
-            DoubleSupplier rightTriggerSupplier,
+            BooleanSupplier shootSupplier,
             DoubleSupplier leftTriggerSupplier,
             BooleanSupplier ejectSupplier,
             BooleanSupplier stowToggleSupplier,
@@ -61,7 +61,7 @@ public class Supervisor extends SubsystemBase {
         this.flywheel = flywheel;
         this.leds = leds;
         this.robotState = robotState;
-        this.rightTriggerSupplier = rightTriggerSupplier;
+        this.shootSupplier = shootSupplier;
         this.leftTriggerSupplier = leftTriggerSupplier;
         this.ejectSupplier = ejectSupplier;
         this.stowToggleSupplier = stowToggleSupplier;
@@ -96,23 +96,26 @@ public class Supervisor extends SubsystemBase {
         if (manualOverride) {
             return;
         }
-        // Trigger-driven supervisor transitions are disabled for now so left/right triggers
-        // only drive the direct RequestSpindexerVelocity bindings in RobotContainer.
-        // double rightTrigger = rightTriggerSupplier.getAsDouble();
-        // double leftTrigger = leftTriggerSupplier.getAsDouble();
+
+        boolean shooting = shootSupplier.getAsBoolean();
+        double leftTrigger = leftTriggerSupplier.getAsDouble();
+        boolean intaking = leftTrigger >= Constants.DRIVER_TRIGGER_THRESHOLD;
         boolean ejecting = ejectSupplier.getAsBoolean();
 
+        // Shuttle override toggle (rising-edge only)
         boolean shuttlePressed = shuttleOverrideSupplier.getAsBoolean();
         if (shuttlePressed && !shuttleLatched) {
             robotState.cycleShuttleOverride();
         }
         shuttleLatched = shuttlePressed;
 
+        // Priority: eject > stow > shoot > intake > post-shoot transition > idle
         if (ejecting) {
             currentMode = Mode.EJECTING;
             return;
         }
 
+        // Stow toggle (rising-edge only)
         boolean stowButton = stowToggleSupplier.getAsBoolean();
         if (stowButton && !stowToggleLatched) {
             stowed = !stowed;
@@ -124,27 +127,30 @@ public class Supervisor extends SubsystemBase {
             return;
         }
 
-        // if (currentMode == Mode.SHOOTING && leftTrigger < Constants.DRIVER_TRIGGER_THRESHOLD) {
-        //     currentMode = Mode.POST_SHOOT;
-        //     return;
-        // }
-
-        // if (leftTrigger >= Constants.DRIVER_TRIGGER_THRESHOLD) {
-        //     currentMode = Mode.SHOOTING;
-        //     return;
-        // }
-
-        // if (rightTrigger >= Constants.DRIVER_TRIGGER_THRESHOLD) {
-        //     currentMode = Mode.INTAKING;
-        //     return;
-        // }
-
-        if (currentMode == Mode.POST_SHOOT) {
-            // handled in handler until complete
+        // Shooting takes priority over intaking. When both are held, the robot shoots
+        // while the intake agitates (handled by handleShooting()).
+        if (shooting) {
+            currentMode = Mode.SHOOTING;
             return;
         }
 
-        currentMode = Mode.DONOTHING;
+        // Transition from SHOOTING to POST_SHOOT when shoot button is released
+        if (currentMode == Mode.SHOOTING) {
+            currentMode = Mode.POST_SHOOT;
+            return;
+        }
+
+        if (intaking) {
+            currentMode = Mode.INTAKING;
+            return;
+        }
+
+        // Stay in POST_SHOOT until hood is zeroed (handled in handlePostShoot)
+        if (currentMode == Mode.POST_SHOOT) {
+            return;
+        }
+
+        currentMode = Mode.IDLE;
     }
 
     private static final double FLYWHEEL_IDLE_RPM = 4000.0;
@@ -180,7 +186,14 @@ public class Supervisor extends SubsystemBase {
     private void handleShooting() {
         flywheel.shoot();
         flywheel.speedRequest(robotState.getShooterRPM());
-        hood.setAngleDegrees(robotState.getHoodAngleDeg());
+
+        // Trench safety: force hood down to avoid shearing on the trench overhead
+        if (robotState.isNearTrench()) {
+            hood.goToStowed();
+        } else {
+            hood.setAngleDegrees(robotState.getHoodAngleDeg());
+        }
+
         spindexer.runSpindexer();
         intake.agitate();
     }
@@ -235,24 +248,13 @@ public class Supervisor extends SubsystemBase {
     }
 
     private void updateLEDs() {
-        LEDState state = LEDState.IDLE;
-        if (!edu.wpi.first.wpilibj.RobotState.isEnabled()) {
-            state = LEDState.DISABLED;
-        } else if (currentMode == Mode.EJECTING) {
-            state = LEDState.EJECTING;
-        } else if (currentMode == Mode.SHOOTING) {
-            state = readyToShoot() ? LEDState.READY_TO_SHOOT : LEDState.SPINNING_UP;
-        } else if (currentMode == Mode.INTAKING) {
-            state = LEDState.INTAKING;
-        } else if (currentMode == Mode.STOWED) {
-            state = LEDState.STOWED;
-        }
-
-        if (robotState.getShuttleOverride() == RobotState.ShuttleOverride.FORCE_SHUTTLE) {
-            state = LEDState.SHUTTLE_MODE;
-        }
-
-        leds.setState(state);
+        // LED state is primarily managed by the UpdateLEDState default command on the LEDs
+        // subsystem, which reads from RobotState. The Supervisor only needs to push its
+        // mode into RobotState (done in periodic() via setSupervisorMode), and the default
+        // command handles the rest including zone awareness and DS connection detection.
+        //
+        // This method is kept as a no-op fallback. If the UpdateLEDState command is not
+        // scheduled (e.g., during test mode), the Supervisor's stopAllForTest() handles LEDs.
     }
 
     private void stopAllForTest() {

@@ -211,9 +211,11 @@ public class Swerve extends SubsystemBase {
 
         poseEstimator.update(getGyroYaw(), getModulePositions());
         for (PoseAndTimestampAndDev poseAndTimestamp : vision.getResults()) {
+            double stdDev = poseAndTimestamp.getStdDev();
             poseEstimator.addVisionMeasurement(
                 poseAndTimestamp.getPose(),
-                poseAndTimestamp.getTimestamp());
+                poseAndTimestamp.getTimestamp(),
+                VecBuilder.fill(stdDev, stdDev, 5.0));
         }
 
         if (robotState != null) {

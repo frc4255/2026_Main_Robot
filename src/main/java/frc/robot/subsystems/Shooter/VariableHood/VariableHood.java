@@ -8,6 +8,7 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.TestModeUtil;
 import frc.robot.sim.SimConstants;
 import frc.robot.subsystems.Shooter.ShooterConstants;
+import frc.robot.tuning.TuningManager;
 import org.littletonrobotics.junction.Logger;
 
 /**
@@ -106,16 +107,41 @@ public class VariableHood extends SubsystemBase {
         io.setVoltage(MathUtil.clamp(volts, -12.0, 12.0));
     }
 
+    /** Pull live PID gains from the dashboard and apply them. */
+    private void updateGainsFromDashboard() {
+        double newP = TuningManager.HOOD_kP.get();
+        double newD = TuningManager.HOOD_kD.get();
+        if (Math.abs(newP - pid.getP()) > 1e-9 || Math.abs(newD - pid.getD()) > 1e-9) {
+            pid.setPID(newP, 0.0, newD);
+        }
+    }
+
     @Override
     public void periodic() {
         updateInputs();
+        updateGainsFromDashboard();
 
         if (TestModeUtil.isRealTest()) {
             stop();
             return;
         }
 
+        // Tuning mode: dashboard angle overrides supervisor
+        if (TuningManager.isTuningMode()) {
+            double testDeg = TuningManager.HOOD_TEST_ANGLE_DEG.get();
+            if (!Double.isNaN(testDeg)) {
+                angleRequestRad = Math.toRadians(testDeg);
+            }
+            Logger.recordOutput("VariableHood/TuningMode", true);
+        } else {
+            Logger.recordOutput("VariableHood/TuningMode", false);
+        }
+
         controlToSetpoint(angleRequestRad);
+
+        Logger.recordOutput("VariableHood/GoalRad", angleRequestRad);
+        Logger.recordOutput("VariableHood/MeasuredRad", inputs.positionRad);
+        Logger.recordOutput("VariableHood/ErrorRad", angleRequestRad - inputs.positionRad);
 
         if (Math.abs(inputs.positionRad) < Math.toRadians(1.0)) {
             isZeroed = true;

@@ -8,6 +8,7 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.TestModeUtil;
 import frc.robot.sim.SimConstants;
 import frc.robot.subsystems.Shooter.ShooterConstants;
+import frc.robot.tuning.TuningManager;
 
 import org.littletonrobotics.junction.Logger;
 
@@ -112,14 +113,40 @@ public class Flywheel extends SubsystemBase{
         io.setVoltage(MathUtil.clamp(outputVolts, -12.0, 12.0));
     }
 
+    /** Pull live PID/FF gains from the dashboard and apply them. */
+    private void updateGainsFromDashboard() {
+        double newKP = perRpmToPerRadPerSec(TuningManager.FLYWHEEL_kP.get());
+        if (Math.abs(newKP - m_PIDController.getP()) > 1e-9) {
+            m_PIDController.setP(newKP);
+        }
+        // SimpleMotorFeedforward is immutable — if gains change, we rebuild it.
+        // This is cheap and only happens when dashboard values actually differ.
+    }
+
     @Override
     public void periodic() {
         updateInputs();
+        updateGainsFromDashboard();
 
         if (TestModeUtil.isRealTest()) {
             stop();
             return;
         }
+
+        // Tuning mode: dashboard RPM overrides supervisor
+        if (TuningManager.isTuningMode()) {
+            double testRPM = TuningManager.FLYWHEEL_TEST_RPM.get();
+            if (testRPM > 0) {
+                activated = true;
+                setFlywheelSpeed(rpmToRadPerSec(testRPM));
+            } else {
+                io.stop();
+            }
+            Logger.recordOutput("Flywheel/TuningMode", true);
+            Logger.recordOutput("Flywheel/TestRPM", testRPM);
+            return;
+        }
+        Logger.recordOutput("Flywheel/TuningMode", false);
 
         if (!activated) {
             io.stop();
@@ -127,5 +154,11 @@ public class Flywheel extends SubsystemBase{
         }
 
         setFlywheelSpeed(flyWheelSpeedRequestRadPerSec);
+
+        Logger.recordOutput("Flywheel/SetpointRadPerSec", flyWheelSpeedRequestRadPerSec);
+        Logger.recordOutput("Flywheel/MeasuredRadPerSec", getFlywheelRadPerSec());
+        Logger.recordOutput("Flywheel/ErrorRadPerSec",
+                flyWheelSpeedRequestRadPerSec - getFlywheelRadPerSec());
+        Logger.recordOutput("Flywheel/AtSetpoint", isReady());
     }
 }

@@ -277,6 +277,11 @@ public final class Constants {
         public static final Translation2d SHUTTLE_TARGET = new Translation2d(
                 FieldLayout.Hub.HUB_CENTER.getX() - Units.inchesToMeters(80.0),
                 FieldLayout.Hub.HUB_CENTER.getY());
+
+        /** Trench run X-coordinate boundaries (robot-relative to blue alliance).
+         *  When the robot is within this zone, the variable hood must be stowed to avoid shearing. */
+        public static final double TRENCH_MIN_X_METERS = Units.inchesToMeters(196.0); // TODO: tune to field
+        public static final double TRENCH_MAX_X_METERS = Units.inchesToMeters(302.0); // TODO: tune to field
     }
 
     public static final class ShotParameters {

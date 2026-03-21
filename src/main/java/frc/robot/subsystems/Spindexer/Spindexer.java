@@ -9,6 +9,7 @@ import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants;
 import frc.robot.TestModeUtil;
+import frc.robot.tuning.TuningManager;
 import org.littletonrobotics.junction.Logger;
 
 public class Spindexer extends SubsystemBase {
@@ -100,6 +101,18 @@ public class Spindexer extends SubsystemBase {
         return Units.radiansToRotations(inputs.spindexerVelocityRadPerSec);
     }
 
+    /** Pull live PID gains from the dashboard and apply them. */
+    private void updateGainsFromDashboard() {
+        double newP = TuningManager.SPINDEXER_kP.get();
+        double newI = TuningManager.SPINDEXER_kI.get();
+        double newD = TuningManager.SPINDEXER_kD.get();
+        if (Math.abs(newP - spindexerVelocityPID.getP()) > 1e-9
+                || Math.abs(newI - spindexerVelocityPID.getI()) > 1e-9
+                || Math.abs(newD - spindexerVelocityPID.getD()) > 1e-9) {
+            spindexerVelocityPID.setPID(newP, newI, newD);
+        }
+    }
+
     @Override
     public void periodic() {
         if (TestModeUtil.isRealTest()) {
@@ -110,6 +123,18 @@ public class Spindexer extends SubsystemBase {
 
         io.updateInputs(inputs);
         Logger.processInputs("Spindexer", inputs);
+        updateGainsFromDashboard();
+
+        // Tuning mode: dashboard velocity overrides supervisor
+        if (TuningManager.isTuningMode()) {
+            double testRPS = TuningManager.SPINDEXER_TEST_VEL_RPS.get();
+            if (!Double.isNaN(testRPS)) {
+                setSpindexerVelocityRotPerSec(testRPS);
+            }
+            Logger.recordOutput("Spindexer/TuningMode", true);
+        } else {
+            Logger.recordOutput("Spindexer/TuningMode", false);
+        }
 
         double pidOutput = spindexerVelocityPID.calculate(getSpindexerVelocityRadPerSec());
         double ffOutput = spindexerVelocityFF.calculate(spindexerVelocityPID.getSetpoint().position);

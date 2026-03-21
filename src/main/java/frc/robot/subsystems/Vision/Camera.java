@@ -192,9 +192,6 @@ public class Camera {
         return Math.abs(prevPoseTranslation.getDistance(newPoseTranslation)) < maxDist;
     }
 
-    public void calculateStandardDeviation() {
-
-    }
     /*
      * Checks if a given pose is outside of the field.
      * Also checks for robot height off ground within a tolerance.

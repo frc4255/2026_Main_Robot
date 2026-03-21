@@ -8,13 +8,20 @@ public class ShooterConstants {
     // Keep placeholder IDs unique from drivetrain IDs to avoid CAN collisions while tuning.
     
     public class FlyWheel {
-        public static final double FLYWHEEL_kP = 0.0; //TODO tune this 
+        public static final double FLYWHEEL_kP = 0.0; //TODO tune this
 
         public static final double FLYWHEEL_FEEDFORWARD_kV = 0.0; //TODO tune this
         public static final double FLYWHEEL_FEEDFORWARD_kS = 0.0; //TODO tune this
         public static final double FLYWHEEL_FEEDFORWARD_kA = 0.0; //TODO tune this
 
         public static final int FLYWHEEL_MOTOR_ID = 30; //TODO set this to real CAN ID
+
+        /** Stator current limit to prevent brownouts during high-MOI spin-up (amps). */
+        public static final double STATOR_CURRENT_LIMIT = 60.0; //TODO tune
+        /** Supply current limit to protect the battery bus (amps). */
+        public static final double SUPPLY_CURRENT_LIMIT = 40.0; //TODO tune
+        /** Voltage ramp period to soften spin-up current spikes (seconds). */
+        public static final double VOLTAGE_RAMP_SECONDS = 0.25; //TODO tune
     }
 
     public class Pivot {

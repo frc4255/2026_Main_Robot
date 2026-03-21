@@ -15,6 +15,7 @@ import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import frc.robot.sim.SimManager;
+import frc.robot.tuning.TuningManager;
 
 /**
  * The VM is configured to automatically run this class, and to call the functions corresponding to
@@ -39,7 +40,7 @@ public class Robot extends LoggedRobot{
     // Instantiate our RobotContainer.  This will perform all our button bindings, and put our
     // autonomous chooser on the dashboard.
 
-    Logger.recordMetadata("ProjectName", "TBD"); // Set a metadata value
+    Logger.recordMetadata("ProjectName", "2026_REBUILT");
 
     if (isReal()) {
         Logger.addDataReceiver(new WPILOGWriter()); // Log to a USB stick ("/U/logs")
@@ -56,6 +57,7 @@ public class Robot extends LoggedRobot{
 
 
     m_robotContainer = new RobotContainer();
+    TuningManager.initialize(); // Publish all tunable gains to SmartDashboard / NT
     if (!isReal()) {
       simManager = new SimManager(m_robotContainer);
     }

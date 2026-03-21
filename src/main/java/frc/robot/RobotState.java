@@ -282,6 +282,13 @@ public class RobotState {
         return latestPose.getX() <= Constants.FieldZones.NEUTRAL_ZONE_MAX_X_METERS;
     }
 
+    /** Returns true when the robot is under the trench run and the hood must be stowed to avoid shearing. */
+    public boolean isNearTrench() {
+        double x = latestPose.getX();
+        return x >= Constants.FieldZones.TRENCH_MIN_X_METERS
+                && x <= Constants.FieldZones.TRENCH_MAX_X_METERS;
+    }
+
     public void cycleShuttleOverride() {
         switch (shuttleOverride) {
             case AUTO -> shuttleOverride = ShuttleOverride.FORCE_HUB;

@@ -8,6 +8,8 @@ import edu.wpi.first.math.geometry.Transform3d;
 import edu.wpi.first.math.geometry.Translation3d;
 import edu.wpi.first.wpilibj.GenericHID;
 import edu.wpi.first.wpilibj.RobotBase;
+import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.InstantCommand;
@@ -43,10 +45,6 @@ import frc.robot.Supervisor;
  * subsystems, commands, and button mappings) should be declared here.
  */
 public class RobotContainer {
-    private static final double LOOP_PERIOD_S = 0.02;
-    private static final double PIVOT_MANUAL_RATE_DEG_PER_SEC = 60.0;
-    private static final double HOOD_MANUAL_RATE_DEG_PER_SEC = 40.0;
-
     /* Controllers */
     private final CommandXboxController driver = new CommandXboxController(0);
 
@@ -99,6 +97,12 @@ public class RobotContainer {
     private final Intake s_Intake = new Intake();
     private final Spindexer s_Spindexer = new Spindexer();
     private final LEDs s_LEDs = new LEDs();
+    /* Test Controller */
+    private final CommandXboxController testController = new CommandXboxController(1);
+
+    /* Auto Chooser */
+    private final SendableChooser<Command> autoChooser = new SendableChooser<>();
+
     private final Supervisor supervisor = new Supervisor(
             s_Swerve,
             s_Intake,
@@ -108,11 +112,11 @@ public class RobotContainer {
             s_Flywheel,
             s_LEDs,
             robotState,
-            this::getRightTriggerAxis,
-            this::getLeftTriggerAxis,
-            () -> false,
-            rightBumper::getAsBoolean,
-            buttonA::getAsBoolean);
+            rightBumper::getAsBoolean,          // shoot (right bumper held)
+            this::getLeftTriggerAxis,            // intake (left trigger axis)
+            buttonX::getAsBoolean,              // eject (X button)
+            buttonB::getAsBoolean,              // stow toggle (B button)
+            buttonA::getAsBoolean);             // shuttle override (A button)
 
 
     /** The container for the robot. Contains subsystems, OI devices, and commands. */
@@ -132,6 +136,13 @@ public class RobotContainer {
 
         // Configure the button bindings
         configureButtonBindings();
+
+        // Auto chooser
+        autoChooser.setDefaultOption("Shoot Preload + Taxi",
+                new frc.robot.autos.ShootPreloadAndTaxi(s_Swerve, supervisor, s_Flywheel, s_Spindexer));
+        autoChooser.addOption("Example S-Curve", new exampleAuto(s_Swerve));
+        autoChooser.addOption("Do Nothing", new InstantCommand());
+        SmartDashboard.putData("Auto Chooser", autoChooser);
     }
 
     /**
@@ -141,72 +152,53 @@ public class RobotContainer {
      * edu.wpi.first.wpilibj2.command.button.JoystickButton}.
      */
     private void configureButtonBindings() {
-        /* Driver Buttons */
+        /* Driver Controller — Competition Layout
+         * Right bumper (hold): shoot (handled by Supervisor via shootSupplier)
+         * Left trigger (hold): intake (handled by Supervisor via leftTriggerSupplier)
+         * X button: eject (handled by Supervisor via ejectSupplier)
+         * B button: toggle stow/retract (handled by Supervisor via stowToggleSupplier)
+         * A button: cycle shuttle override (handled by Supervisor via shuttleOverrideSupplier)
+         * Start: zero gyro
+         *
+         * Note: right bumper, left trigger, X, B, and A are all read by the Supervisor
+         * directly via suppliers — no command bindings needed for those.
+         */
         zeroGyro.onTrue(new InstantCommand(() -> s_Swerve.zeroHeading()));
 
-        buttonY.onTrue(new InstantCommand(() -> s_Intake.intakeFuel()));
-        buttonX.onTrue(new InstantCommand(() -> s_Intake.stopRoller()));
+        // Test controller bindings (port 1) for manual overrides and debugging
+        configureTestBindings();
+    }
 
-        leftBumper.onTrue(new RetractIntake(s_Intake));
-        rightBumper.onTrue(new ExtendIntakeFull(s_Intake));
-        rightTriggerPressed.whileTrue(
+    /** Test controller (port 1) for manual overrides and direct subsystem control. */
+    private void configureTestBindings() {
+        // POV: manual supervisor mode overrides
+        testController.povRight().onTrue(new SetSupervisorMode(supervisor, Supervisor.Mode.POST_SHOOT));
+        testController.povLeft().onTrue(new SetSupervisorMode(supervisor, Supervisor.Mode.EJECTING));
+        testController.povDown().onTrue(new ToggleStowedMode(supervisor));
+        testController.povUp().onTrue(new ClearSupervisorOverride(supervisor));
+
+        // Direct spindexer control on test controller triggers
+        testController.rightTrigger(Constants.DRIVER_TRIGGER_THRESHOLD).whileTrue(
                 new ParallelCommandGroup(
                     new RequestSpindexerVelocity(
                         s_Spindexer,
                         Math.abs(Constants.Spindexer.SPINDEXER_VELOCITY_REV_PER_SEC)),
-                    new InstantCommand(() -> s_Spindexer.runRoller())
-                    )
-                );
-        leftTriggerPressed.whileTrue(
-            new ParallelCommandGroup(
-                new RequestSpindexerVelocity(
+                    new InstantCommand(() -> s_Spindexer.runRoller())));
+        testController.leftTrigger(Constants.DRIVER_TRIGGER_THRESHOLD).whileTrue(
+                new ParallelCommandGroup(
+                    new RequestSpindexerVelocity(
                         s_Spindexer,
                         -Math.abs(Constants.Spindexer.SPINDEXER_VELOCITY_REV_PER_SEC)),
-                new InstantCommand(() -> s_Spindexer.stopRoller())
-                    )
-                );
+                    new InstantCommand(() -> s_Spindexer.stopRoller())));
 
-        buttonB.onTrue(new InstantCommand(() -> s_Intake.setExtensionPosition(0)));
+        // Manual intake control
+        testController.y().onTrue(new InstantCommand(() -> s_Intake.intakeFuel()));
+        testController.x().onTrue(new InstantCommand(() -> s_Intake.stopRoller()));
+        testController.leftBumper().onTrue(new RetractIntake(s_Intake));
+        testController.rightBumper().onTrue(new ExtendIntakeFull(s_Intake));
 
-        /*
-        buttonX.onTrue(new InstantCommand(() -> {
-            s_Intake.stow();
-            s_Intake.stopRoller();
-            s_Spindexer.stopSpindexer();
-            s_Pivot.setGoalRadians(0.0);
-            s_VariableHood.setAngleRadians(0.0);
-            s_Flywheel.Idle();
-            s_Flywheel.stop();
-        }, s_Intake, s_Spindexer, s_Pivot, s_VariableHood, s_Flywheel));
-        */
-        if (RobotBase.isSimulation()) {
-            buttonA.onTrue(new InstantCommand(
-                    () -> robotState.setShuttleOverride(RobotState.ShuttleOverride.FORCE_HUB)));
-            buttonA.onFalse(new InstantCommand(
-                () -> robotState.setShuttleOverride(RobotState.ShuttleOverride.AUTO)));
-        } else {
-            buttonA.onTrue(new InstantCommand(robotState::cycleShuttleOverride));
-        }
-
-        // Manual supervisor mode selections for quick testing of the new command set.
-
-        //buttonY.onTrue(new SetSupervisorMode(supervisor, Supervisor.Mode.SHOOTING));
-        povRight.onTrue(new SetSupervisorMode(supervisor, Supervisor.Mode.POST_SHOOT));
-        povLeft.onTrue(new SetSupervisorMode(supervisor, Supervisor.Mode.EJECTING));
-        // Toggle stowed/idle to manually retract/extend intake regardless of triggers.
-        povDown.onTrue(new ToggleStowedMode(supervisor));
-        // Clear manual override and return to trigger-based control.
-        povUp.onTrue(new ClearSupervisorOverride(supervisor));
-    }
-
-    private void jogPivot(double direction) {
-        double stepRad = Math.toRadians(PIVOT_MANUAL_RATE_DEG_PER_SEC * LOOP_PERIOD_S);
-        s_Pivot.setGoalRadians(s_Pivot.getAngleRadians() + stepRad * direction);
-    }
-
-    private void jogHood(double direction) {
-        double stepRad = Math.toRadians(HOOD_MANUAL_RATE_DEG_PER_SEC * LOOP_PERIOD_S);
-        s_VariableHood.setAngleRadians(s_VariableHood.getAngleRadians() + stepRad * direction);
+        // Shuttle override cycle
+        testController.a().onTrue(new InstantCommand(robotState::cycleShuttleOverride));
     }
 
     private double getRealAxis(int axis, DoubleSupplier mappedAxis) {
@@ -247,8 +239,7 @@ public class RobotContainer {
      * @return the command to run in autonomous
      */
     public Command getAutonomousCommand() {
-        // An ExampleCommand will run in autonomous
-        return new exampleAuto(s_Swerve);
+        return autoChooser.getSelected();
     }
 
     public RobotState getRobotState() {
