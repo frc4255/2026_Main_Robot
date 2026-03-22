@@ -209,21 +209,21 @@ public final class Constants {
         /** Intake stowed rack position in meters. */
         public static final double STOW_POSITION_METERS = 0.0; // TODO tune
         /** Intake deployed rack position in meters. */
-        public static final double DEPLOY_POSITION_METERS = Units.inchesToMeters(18); // TODO tune |||  in meters it is 0.557197m
+        public static final double DEPLOY_POSITION_METERS = Units.inchesToMeters(18); // TODO tune
         /** Pinion pitch diameter used to convert motor rotations into rack travel. */
         public static final double PINION_PITCH_DIAMETER_METERS = Units.inchesToMeters(1.0); // TODO tune
-        /** Pinion rotations produced by one motor rotation (3:1 motor-to-pinion reduction). */
-        public static final double PINION_ROTATIONS_PER_MOTOR_ROTATION = 1.0 / 3.0;
+        /** Pinion rotations produced by one motor rotation. */
+        public static final double PINION_ROTATIONS_PER_MOTOR_ROTATION = 0.6250; // TODO tune
         /** Linear rack travel for one motor rotation. */
         public static final double RACK_METERS_PER_MOTOR_ROTATION =
                 (Math.PI * PINION_PITCH_DIAMETER_METERS) * PINION_ROTATIONS_PER_MOTOR_ROTATION;
-        public static final double EXTENSION_kP = 0;
-        public static final double EXTENSION_kI = 0;
-        public static final double EXTENSION_kD = 0.0; // TODO tune
-        public static final double INTAKE_SPEED = 0; //TODO TUNE
-        public static final double EXTENSION_kS = 0; //TODO TUNE
-        public static final double EXTENSION_kV = 0; 
-        public static final double EXTENSION_kA = 0.0;
+        public static final double EXTENSION_kP = 1 / RACK_METERS_PER_MOTOR_ROTATION; // TODO tune
+        public static final double EXTENSION_kI = 0.01 / RACK_METERS_PER_MOTOR_ROTATION; // TODO tune
+        public static final double EXTENSION_kD = 0.0 / RACK_METERS_PER_MOTOR_ROTATION; // TODO tune
+        public static final double INTAKE_SPEED = 1; //TODO TUNE
+        public static final double EXTENSION_kS = 1; //TODO TUNE
+        public static final double EXTENSION_kV = 1 / RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
+        public static final double EXTENSION_kA = 0.0 / RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
         /** Talon ramp periods (seconds) for intake extension motor commands. */
         public static final double EXTENSION_OPEN_LOOP_RAMP_SECONDS = 0.2; //TODO tune
         public static final double EXTENSION_CLOSED_LOOP_RAMP_SECONDS = 0.2; //TODO tune
@@ -274,6 +274,36 @@ public final class Constants {
         public static final double SPIN_CURRENT_THRESHOLD = 0.1; //TODO TUNE
         public static final double ROLLER_STATOR = 25; //TODO TUNE
         public static final double SPINDEXER_STATOR = 25; //TODO TUNE
+
+        // --- Jam detection and unjam recovery ---
+        /**
+         * Minimum commanded velocity (rad/s) before jam detection is active.
+         * Prevents false triggers when the spindexer is intentionally stopped.
+         */
+        public static final double JAM_DETECTION_MIN_CMD_VEL_RAD_PER_SEC =
+                Units.rotationsToRadians(1.0); // TODO TUNE
+        /**
+         * Actual velocity (rad/s) below which the spindexer is considered stalled.
+         * Set below the threshold reachable during normal spin-up within JAM_DEBOUNCE_SECONDS
+         * so acceleration from rest does not trigger a false jam.
+         */
+        public static final double JAM_VELOCITY_THRESHOLD_RAD_PER_SEC =
+                Units.rotationsToRadians(0.5); // TODO TUNE
+        /** Stator current (amps) considered a jam-related spike. */
+        public static final double JAM_CURRENT_THRESHOLD_AMPS = 15.0; // TODO TUNE
+        /**
+         * Duration (s) the jam condition must persist continuously before recovery fires.
+         * Must be longer than the time to spin up past JAM_VELOCITY_THRESHOLD_RAD_PER_SEC
+         * under SPINDEXER_MAX_ACCELERATION_REV_PER_SEC_SQ (~0.25 s), so set comfortably above that.
+         */
+        public static final double JAM_DEBOUNCE_SECONDS = 0.4; // TODO TUNE
+        /** Duration (s) of the reverse pulse used to clear the jam. */
+        public static final double JAM_REVERSE_SECONDS = 0.4; // TODO TUNE
+        /**
+         * Cooldown (s) after a recovery attempt during which jam detection is suppressed.
+         * Prevents the spindexer from oscillating if the ball is not fully cleared.
+         */
+        public static final double JAM_COOLDOWN_SECONDS = 0.75; // TODO TUNE
 
     }
 

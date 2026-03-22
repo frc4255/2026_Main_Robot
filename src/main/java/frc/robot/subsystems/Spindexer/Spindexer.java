@@ -5,6 +5,7 @@ import edu.wpi.first.math.controller.ProfiledPIDController;
 import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.math.util.Units;
 import edu.wpi.first.wpilibj.RobotBase;
+import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.Constants;
 import frc.robot.TestModeUtil;
@@ -12,11 +13,39 @@ import frc.robot.tuning.TuningManager;
 import org.littletonrobotics.junction.Logger;
 
 public class Spindexer extends SubsystemBase {
+    /** Jam-recovery state machine states. */
+    private enum JamState {
+        /** Normal operation — jam detection active. */
+        NORMAL,
+        /**
+         * Jam condition detected; waiting for the debounce window to expire before
+         * committing to a recovery attempt.  If the condition clears first, returns to NORMAL.
+         */
+        DEBOUNCING,
+        /**
+         * Confirmed jam — outputting a brief reverse voltage pulse to free the ball.
+         * All externally commanded velocity goals are ignored during this phase.
+         */
+        REVERSING,
+        /**
+         * Cooldown after a recovery attempt.  The PID controller resumes tracking the
+         * external velocity goal but jam detection is suppressed to prevent rapid
+         * re-triggering if the ball is not fully cleared.
+         */
+        COOLDOWN,
+    }
+
     private final SpindexerIO io;
     private final SpindexerIOInputsAutoLogged inputs = new SpindexerIOInputsAutoLogged();
 
     private final ProfiledPIDController spindexerVelocityPID;
     private double spindexerVelocityGoalRadPerSec;
+
+    // Jam detection state machine
+    private JamState jamState = JamState.NORMAL;
+    private final Timer jamTimer = new Timer();
+    /** Sign of the commanded velocity at the moment a jam was confirmed (+1 or −1). */
+    private double jamCmdVelSign = 1.0;
 
     public Spindexer() {
         this(RobotBase.isReal() ? new SpindexerIOReal() : new SpindexerIOSim());
@@ -140,10 +169,27 @@ public class Spindexer extends SubsystemBase {
             Logger.recordOutput("Spindexer/TuningMode", false);
         }
 
-        double pidOutput = spindexerVelocityPID.calculate(getSpindexerVelocityRadPerSec());
-        double ffOutput = computeFeedforward(spindexerVelocityPID.getSetpoint().position);
-        double volts = MathUtil.clamp(pidOutput + ffOutput, -12.0, 12.0);
+        updateJamStateMachine();
+
+        double volts;
+        double pidOutput;
+        double ffOutput;
+        if (jamState == JamState.REVERSING) {
+            // Drive the motor in the opposite direction to clear the jam.
+            // Use feedforward only — no PID needed for a brief unblocking pulse.
+            double reverseVelRadPerSec =
+                    -jamCmdVelSign * Units.rotationsToRadians(Constants.Spindexer.SPINDEXER_VELOCITY_REV_PER_SEC);
+            pidOutput = 0.0;
+            ffOutput = computeFeedforward(reverseVelRadPerSec);
+            volts = MathUtil.clamp(ffOutput, -12.0, 12.0);
+        } else {
+            pidOutput = spindexerVelocityPID.calculate(getSpindexerVelocityRadPerSec());
+            ffOutput = computeFeedforward(spindexerVelocityPID.getSetpoint().position);
+            volts = MathUtil.clamp(pidOutput + ffOutput, -12.0, 12.0);
+        }
+
         io.setSpindexerVoltage(volts);
+
         double velocityErrorRotPerSec = Units.radiansToRotations(
                 spindexerVelocityGoalRadPerSec - getSpindexerVelocityRadPerSec());
 
@@ -160,6 +206,77 @@ public class Spindexer extends SubsystemBase {
         Logger.recordOutput("Spindexer/SpindexerPositionRotations", inputs.spindexerPositionRotations);
         Logger.recordOutput("Spindexer/RollerCurrent", inputs.rollerCurrentAmps);
         Logger.recordOutput("Spindexer/RotateCurrent", inputs.spindexerCurrentAmps);
+        Logger.recordOutput("Spindexer/JamState", jamState.toString());
+        Logger.recordOutput("Spindexer/IsJammed", jamState == JamState.REVERSING);
+    }
+
+    /**
+     * Advances the jam-detection state machine one step (called once per periodic loop).
+     *
+     * <p>Jam condition: the motor is commanded to spin at a meaningful velocity
+     * ({@code |goal| > JAM_DETECTION_MIN_CMD_VEL}) but either the measured velocity
+     * is near zero ({@code |actual| < JAM_VELOCITY_THRESHOLD}) or the stator current
+     * has spiked ({@code current > JAM_CURRENT_THRESHOLD}).  Both indicators can point
+     * to a jammed ball — the OR lets either one start the debounce, while the debounce
+     * window filters out transient spikes and the normal spin-up ramp.
+     *
+     * <p>Edge cases handled:
+     * <ul>
+     *   <li>Intentional stop (commanded velocity ≈ 0): {@code isCommandingMotion} is
+     *       {@code false} — detection and reversal are both suppressed.</li>
+     *   <li>Normal spin-up from rest: at {@code SPINDEXER_MAX_ACCELERATION_REV_PER_SEC_SQ = 2 rot/s²}
+     *       the motor clears {@code JAM_VELOCITY_THRESHOLD} in ~0.25 s, which is shorter than
+     *       {@code JAM_DEBOUNCE_SECONDS}, so no false trigger fires.</li>
+     *   <li>Brief current transients during acceleration: debounce absorbs them.</li>
+     *   <li>Command cancelled mid-reversal: the reversal is cut short and the machine
+     *       transitions directly to COOLDOWN.</li>
+     * </ul>
+     */
+    private void updateJamStateMachine() {
+        boolean isCommandingMotion = Math.abs(spindexerVelocityGoalRadPerSec)
+                > Constants.Spindexer.JAM_DETECTION_MIN_CMD_VEL_RAD_PER_SEC;
+        boolean velocityNearZero = Math.abs(getSpindexerVelocityRadPerSec())
+                < Constants.Spindexer.JAM_VELOCITY_THRESHOLD_RAD_PER_SEC;
+        boolean currentSpike = inputs.spindexerCurrentAmps > Constants.Spindexer.JAM_CURRENT_THRESHOLD_AMPS;
+        boolean jamCondition = isCommandingMotion && (velocityNearZero || currentSpike);
+
+        switch (jamState) {
+            case NORMAL:
+                if (jamCondition) {
+                    jamState = JamState.DEBOUNCING;
+                    jamTimer.restart();
+                }
+                break;
+
+            case DEBOUNCING:
+                if (!jamCondition) {
+                    // Condition cleared (e.g. motor spun up normally, brief current blip) — not a jam.
+                    jamState = JamState.NORMAL;
+                } else if (jamTimer.hasElapsed(Constants.Spindexer.JAM_DEBOUNCE_SECONDS)) {
+                    // Jam confirmed — record which direction to reverse.
+                    jamCmdVelSign = Math.signum(spindexerVelocityGoalRadPerSec);
+                    jamState = JamState.REVERSING;
+                    jamTimer.restart();
+                }
+                break;
+
+            case REVERSING:
+                // If the operator cancels the command (goal → 0) abort early.
+                if (!isCommandingMotion || jamTimer.hasElapsed(Constants.Spindexer.JAM_REVERSE_SECONDS)) {
+                    jamState = JamState.COOLDOWN;
+                    jamTimer.restart();
+                    // Reset the PID so it does not carry accumulated error from the reversal.
+                    spindexerVelocityPID.reset(getSpindexerVelocityRadPerSec());
+                }
+                break;
+
+            case COOLDOWN:
+                // Return to NORMAL once cooldown expires or the motor is stopped.
+                if (!isCommandingMotion || jamTimer.hasElapsed(Constants.Spindexer.JAM_COOLDOWN_SECONDS)) {
+                    jamState = JamState.NORMAL;
+                }
+                break;
+        }
     }
 
     private void setRollerReverse() {
