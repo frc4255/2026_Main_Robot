@@ -1,10 +1,10 @@
 package frc.robot.subsystems.Intake;
 
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
-import com.ctre.phoenix6.controls.DutyCycleOut;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.NeutralModeValue;
+import edu.wpi.first.wpilibj.RobotController;
 import frc.lib.math.Conversions;
 import frc.robot.Constants;
 
@@ -13,7 +13,7 @@ public class IntakeIOReal implements IntakeIO {
     private final TalonFX extensionMotor = new TalonFX(Constants.Intake.INTAKE_MOTOR_ID_0);
 
     private final VoltageOut extensionVoltage = new VoltageOut(0.0);
-    private final DutyCycleOut rollerPercent = new DutyCycleOut(0.0);
+    private final VoltageOut rollerVoltage = new VoltageOut(0.0);
 
     public IntakeIOReal() {
         TalonFXConfiguration extensionConfig = new TalonFXConfiguration();
@@ -24,6 +24,12 @@ public class IntakeIOReal implements IntakeIO {
         extensionConfig.ClosedLoopRamps.VoltageClosedLoopRampPeriod =
                 Constants.Intake.EXTENSION_CLOSED_LOOP_RAMP_SECONDS;
         extensionMotor.getConfigurator().apply(extensionConfig);
+
+        TalonFXConfiguration rollerConfig = new TalonFXConfiguration();
+        // Explicitly force no roller ramping.
+        rollerConfig.OpenLoopRamps.VoltageOpenLoopRampPeriod = 0.0;
+        rollerConfig.ClosedLoopRamps.VoltageClosedLoopRampPeriod = 0.0;
+        rollerMotor.getConfigurator().apply(rollerConfig);
 
         rollerMotor.setNeutralMode(NeutralModeValue.Coast);
         extensionMotor.setNeutralMode(NeutralModeValue.Brake);
@@ -50,8 +56,8 @@ public class IntakeIOReal implements IntakeIO {
 
     @Override
     public void setRollerPercent(double percent) {
-        rollerPercent.Output = percent;
-        rollerMotor.setControl(rollerPercent);
+        double clampedPercent = Math.max(-1.0, Math.min(1.0, percent));
+        rollerMotor.setControl(rollerVoltage.withOutput(clampedPercent * RobotController.getBatteryVoltage()));
     }
 
     @Override

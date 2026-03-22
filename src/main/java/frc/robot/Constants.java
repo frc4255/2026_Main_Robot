@@ -209,21 +209,21 @@ public final class Constants {
         /** Intake stowed rack position in meters. */
         public static final double STOW_POSITION_METERS = 0.0; // TODO tune
         /** Intake deployed rack position in meters. */
-        public static final double DEPLOY_POSITION_METERS = Units.inchesToMeters(18); // TODO tune
+        public static final double DEPLOY_POSITION_METERS = Units.inchesToMeters(18); // TODO tune |||  in meters it is 0.557197m
         /** Pinion pitch diameter used to convert motor rotations into rack travel. */
         public static final double PINION_PITCH_DIAMETER_METERS = Units.inchesToMeters(1.0); // TODO tune
-        /** Pinion rotations produced by one motor rotation. */
-        public static final double PINION_ROTATIONS_PER_MOTOR_ROTATION = 0.6250; // TODO tune
+        /** Pinion rotations produced by one motor rotation (3:1 motor-to-pinion reduction). */
+        public static final double PINION_ROTATIONS_PER_MOTOR_ROTATION = 1.0 / 3.0;
         /** Linear rack travel for one motor rotation. */
         public static final double RACK_METERS_PER_MOTOR_ROTATION =
                 (Math.PI * PINION_PITCH_DIAMETER_METERS) * PINION_ROTATIONS_PER_MOTOR_ROTATION;
-        public static final double EXTENSION_kP = 1 / RACK_METERS_PER_MOTOR_ROTATION; // TODO tune
-        public static final double EXTENSION_kI = 0.01 / RACK_METERS_PER_MOTOR_ROTATION; // TODO tune
-        public static final double EXTENSION_kD = 0.0 / RACK_METERS_PER_MOTOR_ROTATION; // TODO tune
-        public static final double INTAKE_SPEED = 1; //TODO TUNE
-        public static final double EXTENSION_kS = 1; //TODO TUNE
-        public static final double EXTENSION_kV = 1 / RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
-        public static final double EXTENSION_kA = 0.0 / RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
+        public static final double EXTENSION_kP = 0;
+        public static final double EXTENSION_kI = 0;
+        public static final double EXTENSION_kD = 0.0; // TODO tune
+        public static final double INTAKE_SPEED = 0; //TODO TUNE
+        public static final double EXTENSION_kS = 0; //TODO TUNE
+        public static final double EXTENSION_kV = 0; 
+        public static final double EXTENSION_kA = 0.0;
         /** Talon ramp periods (seconds) for intake extension motor commands. */
         public static final double EXTENSION_OPEN_LOOP_RAMP_SECONDS = 0.2; //TODO tune
         public static final double EXTENSION_CLOSED_LOOP_RAMP_SECONDS = 0.2; //TODO tune
