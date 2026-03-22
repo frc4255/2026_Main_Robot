@@ -1,5 +1,6 @@
 package frc.robot.subsystems.Intake;
 
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.DutyCycleOut;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
@@ -15,6 +16,15 @@ public class IntakeIOReal implements IntakeIO {
     private final DutyCycleOut rollerPercent = new DutyCycleOut(0.0);
 
     public IntakeIOReal() {
+        TalonFXConfiguration extensionConfig = new TalonFXConfiguration();
+        extensionConfig.OpenLoopRamps.DutyCycleOpenLoopRampPeriod = Constants.Intake.EXTENSION_OPEN_LOOP_RAMP_SECONDS;
+        extensionConfig.OpenLoopRamps.VoltageOpenLoopRampPeriod = Constants.Intake.EXTENSION_OPEN_LOOP_RAMP_SECONDS;
+        extensionConfig.ClosedLoopRamps.DutyCycleClosedLoopRampPeriod =
+                Constants.Intake.EXTENSION_CLOSED_LOOP_RAMP_SECONDS;
+        extensionConfig.ClosedLoopRamps.VoltageClosedLoopRampPeriod =
+                Constants.Intake.EXTENSION_CLOSED_LOOP_RAMP_SECONDS;
+        extensionMotor.getConfigurator().apply(extensionConfig);
+
         rollerMotor.setNeutralMode(NeutralModeValue.Coast);
         extensionMotor.setNeutralMode(NeutralModeValue.Brake);
     }

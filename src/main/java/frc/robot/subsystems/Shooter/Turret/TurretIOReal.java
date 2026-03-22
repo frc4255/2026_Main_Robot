@@ -2,6 +2,7 @@ package frc.robot.subsystems.Shooter.Turret;
 
 import com.ctre.phoenix6.controls.DutyCycleOut;
 import com.ctre.phoenix6.controls.VoltageOut;
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import edu.wpi.first.math.MathUtil;
@@ -32,6 +33,15 @@ public class TurretIOReal implements TurretIO {
     private double lastTimestamp = Timer.getFPGATimestamp();
 
     public TurretIOReal() {
+        TalonFXConfiguration config = new TalonFXConfiguration();
+        config.OpenLoopRamps.DutyCycleOpenLoopRampPeriod = ShooterConstants.Turret.TURRET_OPEN_LOOP_RAMP_SECONDS;
+        config.OpenLoopRamps.VoltageOpenLoopRampPeriod = ShooterConstants.Turret.TURRET_OPEN_LOOP_RAMP_SECONDS;
+        config.ClosedLoopRamps.DutyCycleClosedLoopRampPeriod =
+                ShooterConstants.Turret.TURRET_CLOSED_LOOP_RAMP_SECONDS;
+        config.ClosedLoopRamps.VoltageClosedLoopRampPeriod =
+                ShooterConstants.Turret.TURRET_CLOSED_LOOP_RAMP_SECONDS;
+        turretMotor.getConfigurator().apply(config);
+
         turretMotor.setNeutralMode(NeutralModeValue.Coast);
         // Zero the encoder at startup. The turret must be at its mechanical zero position
         // (forward-facing) when the robot is powered on — see class Javadoc.

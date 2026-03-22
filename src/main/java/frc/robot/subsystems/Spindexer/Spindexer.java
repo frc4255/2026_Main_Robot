@@ -144,6 +144,8 @@ public class Spindexer extends SubsystemBase {
         double ffOutput = computeFeedforward(spindexerVelocityPID.getSetpoint().position);
         double volts = MathUtil.clamp(pidOutput + ffOutput, -12.0, 12.0);
         io.setSpindexerVoltage(volts);
+        double velocityErrorRotPerSec = Units.radiansToRotations(
+                spindexerVelocityGoalRadPerSec - getSpindexerVelocityRadPerSec());
 
         Logger.recordOutput("Spindexer/SpindexerVelocityRadPerSec", getSpindexerVelocityRadPerSec());
         Logger.recordOutput("Spindexer/SpindexerVelocityRotPerSec", getSpindexerVelocityRotPerSec());
@@ -151,6 +153,7 @@ public class Spindexer extends SubsystemBase {
         Logger.recordOutput(
                 "Spindexer/SpindexerVelocityGoalRotPerSec",
                 Units.radiansToRotations(spindexerVelocityGoalRadPerSec));
+        Logger.recordOutput("Spindexer/PIDVelocityErrorRotPerSec", velocityErrorRotPerSec);
         Logger.recordOutput("Spindexer/SpindexerPidVolts", pidOutput);
         Logger.recordOutput("Spindexer/SpindexerFeedforwardVolts", ffOutput);
         Logger.recordOutput("Spindexer/SpindexerVoltage", volts);

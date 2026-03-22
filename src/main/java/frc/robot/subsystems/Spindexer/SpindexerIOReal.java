@@ -1,5 +1,6 @@
 package frc.robot.subsystems.Spindexer;
 
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.DutyCycleOut;
 import com.ctre.phoenix6.controls.VoltageOut;
 import com.ctre.phoenix6.hardware.TalonFX;
@@ -15,15 +16,28 @@ public class SpindexerIOReal implements SpindexerIO {
     private final DutyCycleOut rollerPercent = new DutyCycleOut(0.0);
 
     public SpindexerIOReal() {
+        TalonFXConfiguration spindexerConfig = new TalonFXConfiguration();
+        spindexerConfig.OpenLoopRamps.DutyCycleOpenLoopRampPeriod = Constants.Spindexer.SPINDEXER_OPEN_LOOP_RAMP_SECONDS;
+        spindexerConfig.OpenLoopRamps.VoltageOpenLoopRampPeriod = Constants.Spindexer.SPINDEXER_OPEN_LOOP_RAMP_SECONDS;
+        spindexerConfig.ClosedLoopRamps.DutyCycleClosedLoopRampPeriod =
+                Constants.Spindexer.SPINDEXER_CLOSED_LOOP_RAMP_SECONDS;
+        spindexerConfig.ClosedLoopRamps.VoltageClosedLoopRampPeriod =
+                Constants.Spindexer.SPINDEXER_CLOSED_LOOP_RAMP_SECONDS;
+        spindexerMotor.getConfigurator().apply(spindexerConfig);
+
         rollerMotor.setNeutralMode(NeutralModeValue.Coast);
         spindexerMotor.setNeutralMode(NeutralModeValue.Brake);
     }
 
     @Override
     public void updateInputs(SpindexerInputs inputs) {
-        inputs.spindexerPositionRotations = spindexerMotor.getPosition().getValueAsDouble();
+        double motorPositionRotations = spindexerMotor.getPosition().getValueAsDouble();
+        double motorVelocityRotPerSec = spindexerMotor.getVelocity().getValueAsDouble();
+        double reduction = Math.max(Constants.Spindexer.SPINDEXER_GEAR_RATIO, 1e-9);
+
+        inputs.spindexerPositionRotations = motorPositionRotations / reduction;
         inputs.spindexerVelocityRadPerSec =
-                Units.rotationsToRadians(spindexerMotor.getVelocity().getValueAsDouble());
+                Units.rotationsToRadians(motorVelocityRotPerSec / reduction);
         inputs.spindexerAppliedVolts = spindexerMotor.getMotorVoltage().getValueAsDouble();
         inputs.spindexerCurrentAmps = spindexerMotor.getStatorCurrent().getValueAsDouble();
 
