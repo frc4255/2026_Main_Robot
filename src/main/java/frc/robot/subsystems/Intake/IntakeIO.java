@@ -19,6 +19,8 @@ public interface IntakeIO {
 
     default void setExtensionVoltage(double volts) {}
 
+    default void setRollerVoltage(double volts) {}
+
     default void setRollerPercent(double percent) {}
 
     default void stopExtension() {}

@@ -113,8 +113,22 @@ public final class TuningManager {
             new TunableNumber("Intake/Extension_kS", Constants.Intake.EXTENSION_kS);
     public static final TunableNumber INTAKE_EXT_kV =
             new TunableNumber("Intake/Extension_kV", Constants.Intake.EXTENSION_kV);
-    public static final TunableNumber INTAKE_ROLLER_SPEED =
-            new TunableNumber("Intake/RollerSpeed", Constants.Intake.INTAKE_SPEED);
+    public static final TunableNumber INTAKE_EXT_kA =
+            new TunableNumber("Intake/Extension_kA", Constants.Intake.EXTENSION_kA);
+    public static final TunableNumber INTAKE_EXT_MAX_VELOCITY_MPS =
+            new TunableNumber(
+                    "Intake/Extension_MaxVelocityMps",
+                    Constants.Intake.EXTENSION_MAX_VELOCITY_METERS_PER_SEC);
+    public static final TunableNumber INTAKE_EXT_MAX_ACCELERATION_MPS2 =
+            new TunableNumber(
+                    "Intake/Extension_MaxAccelerationMps2",
+                    Constants.Intake.EXTENSION_MAX_ACCELERATION_METERS_PER_SEC_SQ);
+    public static final TunableNumber INTAKE_EXT_POSITION_TOLERANCE_M =
+            new TunableNumber(
+                    "Intake/Extension_PositionToleranceM",
+                    Constants.Intake.POSITION_TOLERANCE_METERS);
+    public static final TunableNumber INTAKE_ROLLER_VOLTAGE =
+            new TunableNumber("Intake/RollerVoltage", Constants.Intake.ROLLER_VOLTAGE);
     /** Manually command an intake position for testing (NaN = use supervisor). */
     public static final TunableNumber INTAKE_TEST_POSITION_METERS =
             new TunableNumber("Intake/TestPositionMeters", Double.NaN);

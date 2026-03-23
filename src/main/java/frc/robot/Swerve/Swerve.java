@@ -206,17 +206,42 @@ public class Swerve extends SubsystemBase {
         io.updateInputs(inputs);
         Logger.processInputs("Swerve", inputs);
 
-        double[] poseArray = {getPose().getX(), getPose().getY()};
-        SmartDashboard.putNumberArray("Swerve Pose Estimation", poseArray);
-
         poseEstimator.update(getGyroYaw(), getModulePositions());
+        Pose2d odometryOnlyPose = poseEstimator.getEstimatedPosition();
+        SmartDashboard.putNumberArray(
+                "Swerve Pose (Odometry Only)",
+                new double[] {
+                    odometryOnlyPose.getX(),
+                    odometryOnlyPose.getY(),
+                    odometryOnlyPose.getRotation().getDegrees()
+                });
+        Logger.recordOutput("Swerve/OdometryOnlyPose", odometryOnlyPose);
+
+        int appliedVisionMeasurements = 0;
         for (PoseAndTimestampAndDev poseAndTimestamp : vision.getResults()) {
             double stdDev = poseAndTimestamp.getStdDev();
             poseEstimator.addVisionMeasurement(
                 poseAndTimestamp.getPose(),
                 poseAndTimestamp.getTimestamp(),
                 VecBuilder.fill(stdDev, stdDev, 5.0));
+            appliedVisionMeasurements++;
         }
+
+        Pose2d fusedPose = poseEstimator.getEstimatedPosition();
+        SmartDashboard.putNumberArray(
+                "Swerve Pose (Fused)",
+                new double[] {
+                    fusedPose.getX(),
+                    fusedPose.getY(),
+                    fusedPose.getRotation().getDegrees()
+                });
+        SmartDashboard.putNumberArray(
+                "Swerve Pose Estimation",
+                new double[] {fusedPose.getX(), fusedPose.getY()});
+        SmartDashboard.putNumber("Vision Applied Measurements", appliedVisionMeasurements);
+
+        Logger.recordOutput("Swerve/FusedPose", fusedPose);
+        Logger.recordOutput("Vision/AppliedMeasurementCount", appliedVisionMeasurements);
 
         if (robotState != null) {
             robotState.updateFromDrive(getPose(), getFieldRelativeChassisSpeeds());

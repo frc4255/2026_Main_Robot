@@ -18,6 +18,8 @@ public class Intake extends SubsystemBase {
     private final ProfiledPIDController extensionPID;
 
     private double extensionGoalMeters;
+    private double previousExtensionSetpointVelocityMetersPerSec = 0.0;
+    private double previousExtensionSetpointTimestampSec = Timer.getFPGATimestamp();
     private double agitateStartTime = Timer.getFPGATimestamp();
 
     public Intake() {
@@ -39,6 +41,8 @@ public class Intake extends SubsystemBase {
         io.updateInputs(inputs);
         extensionGoalMeters = inputs.extensionPositionMeters;
         extensionPID.reset(extensionGoalMeters);
+        previousExtensionSetpointVelocityMetersPerSec = extensionPID.getSetpoint().velocity;
+        previousExtensionSetpointTimestampSec = Timer.getFPGATimestamp();
     }
 
     public void setExtensionPosition(double request){
@@ -46,11 +50,11 @@ public class Intake extends SubsystemBase {
     }
 
     public void intakeFuel() {
-        io.setRollerPercent(Constants.Intake.INTAKE_SPEED);
+        io.setRollerVoltage(TuningManager.INTAKE_ROLLER_VOLTAGE.get());
     }
 
     public void outtakeFuel() {
-        io.setRollerPercent(-Constants.Intake.INTAKE_SPEED);
+        io.setRollerVoltage(-TuningManager.INTAKE_ROLLER_VOLTAGE.get());
     }
 
     public void stopRoller() {
@@ -133,23 +137,44 @@ public class Intake extends SubsystemBase {
                 || Math.abs(newD - extensionPID.getD()) > 1e-9) {
             extensionPID.setPID(newP, newI, newD);
         }
+
+        double newMaxVelocity = Math.max(1e-4, TuningManager.INTAKE_EXT_MAX_VELOCITY_MPS.get());
+        double newMaxAcceleration = Math.max(1e-4, TuningManager.INTAKE_EXT_MAX_ACCELERATION_MPS2.get());
+        TrapezoidProfile.Constraints currentConstraints = extensionPID.getConstraints();
+        if (Math.abs(newMaxVelocity - currentConstraints.maxVelocity) > 1e-9
+                || Math.abs(newMaxAcceleration - currentConstraints.maxAcceleration) > 1e-9) {
+            extensionPID.setConstraints(new TrapezoidProfile.Constraints(newMaxVelocity, newMaxAcceleration));
+        }
+
+        double newPositionTolerance = Math.max(1e-6, TuningManager.INTAKE_EXT_POSITION_TOLERANCE_M.get());
+        if (Math.abs(newPositionTolerance - extensionPID.getPositionTolerance()) > 1e-9) {
+            extensionPID.setTolerance(newPositionTolerance);
+        }
     }
 
     /**
      * Compute feedforward voltage from live TuningManager values.
      * Replaces the old immutable SimpleMotorFeedforward.
      */
-    private double computeFeedforward(double velocity) {
+    private double computeExtensionFeedforward(double velocityMetersPerSec, double accelerationMetersPerSecSq) {
+        // Tune kV/kA in motor RPS units so values are in the same range as other mechanisms.
+        double velocityMotorRps =
+                velocityMetersPerSec / Constants.Intake.RACK_METERS_PER_MOTOR_ROTATION;
+        double accelerationMotorRpsSq =
+                accelerationMetersPerSecSq / Constants.Intake.RACK_METERS_PER_MOTOR_ROTATION;
         double kS = TuningManager.INTAKE_EXT_kS.get();
         double kV = TuningManager.INTAKE_EXT_kV.get();
-        return kS * Math.signum(velocity) + kV * velocity;
+        double kA = TuningManager.INTAKE_EXT_kA.get();
+        return kS * Math.signum(velocityMotorRps)
+                + kV * velocityMotorRps
+                + kA * accelerationMotorRpsSq;
     }
 
     @Override
     public void periodic() {
         if (TestModeUtil.isRealTest()) {
-            stopExtension();
-            stopRoller();
+            io.stopExtension();
+            io.stopRoller();
             return;
         }
 
@@ -168,17 +193,39 @@ public class Intake extends SubsystemBase {
             Logger.recordOutput("Intake/TuningMode", false);
         }
 
-        double pidOutput = extensionPID.calculate(getExtensionMeters());
-        double ffOutput = computeFeedforward(extensionPID.getSetpoint().velocity);
-
-        double volts = MathUtil.clamp(pidOutput + ffOutput, -12.0, 12.0);
-        io.setExtensionVoltage(volts);
+        double extensionPidOutput = extensionPID.calculate(getExtensionMeters());
+        double currentSetpointVelocityMetersPerSec = extensionPID.getSetpoint().velocity;
+        double nowSec = Timer.getFPGATimestamp();
+        double dtSec = nowSec - previousExtensionSetpointTimestampSec;
+        if (dtSec <= 1e-6 || dtSec > 0.1) {
+            dtSec = 0.02;
+        }
+        double setpointAccelerationMetersPerSecSq =
+                (currentSetpointVelocityMetersPerSec - previousExtensionSetpointVelocityMetersPerSec) / dtSec;
+        double extensionFfOutput = computeExtensionFeedforward(
+                currentSetpointVelocityMetersPerSec,
+                setpointAccelerationMetersPerSecSq);
+        previousExtensionSetpointVelocityMetersPerSec = currentSetpointVelocityMetersPerSec;
+        previousExtensionSetpointTimestampSec = nowSec;
+        double extensionVolts = MathUtil.clamp(extensionPidOutput + extensionFfOutput, -12.0, 12.0);
+        io.setExtensionVoltage(extensionVolts);
 
         Logger.recordOutput("Intake/ExtensionPositionMeters", getExtensionMeters());
         Logger.recordOutput("Intake/ExtensionGoalMeters", extensionGoalMeters);
-        Logger.recordOutput("Intake/ExtensionOutputVolts", volts);
-        Logger.recordOutput("Intake/PIDVolts", pidOutput);
-        Logger.recordOutput("Intake/FFVolts", ffOutput);
+        Logger.recordOutput("Intake/ExtensionErrorMeters", extensionGoalMeters - getExtensionMeters());
+        Logger.recordOutput("Intake/ExtensionSetpointVelocityMps", currentSetpointVelocityMetersPerSec);
+        Logger.recordOutput("Intake/ExtensionSetpointAccelerationMps2", setpointAccelerationMetersPerSecSq);
+        Logger.recordOutput(
+                "Intake/ExtensionSetpointVelocityMotorRps",
+                currentSetpointVelocityMetersPerSec / Constants.Intake.RACK_METERS_PER_MOTOR_ROTATION);
+        Logger.recordOutput(
+                "Intake/ExtensionSetpointAccelerationMotorRps2",
+                setpointAccelerationMetersPerSecSq / Constants.Intake.RACK_METERS_PER_MOTOR_ROTATION);
+        Logger.recordOutput("Intake/ExtensionCommandVolts", extensionVolts);
+        Logger.recordOutput("Intake/ExtensionPidComponentVolts", extensionPidOutput);
+        Logger.recordOutput("Intake/ExtensionFeedforwardComponentVolts", extensionFfOutput);
+        Logger.recordOutput("Intake/RollerAppliedVolts", inputs.rollerAppliedVolts);
+        Logger.recordOutput("Intake/RollerVelocityRotPerSec", inputs.rollerVelocityRotPerSec);
         Logger.recordOutput("Intake/RollerCurrent", getRollerCurrent());
         Logger.recordOutput("Intake/ExtensionCurrentAmps", getExtensionCurrent());
     }

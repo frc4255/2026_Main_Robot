@@ -220,13 +220,14 @@ public final class Constants {
         public static final double EXTENSION_kP = 0;
         public static final double EXTENSION_kI = 0;
         public static final double EXTENSION_kD = 0.0; // TODO tune
-        public static final double INTAKE_SPEED = 0; //TODO TUNE
+        /** Extension feedforward gains use motor rotations/sec units (not meters/sec). */
         public static final double EXTENSION_kS = 0; //TODO TUNE
         public static final double EXTENSION_kV = 0; 
         public static final double EXTENSION_kA = 0.0;
-        /** Talon ramp periods (seconds) for intake extension motor commands. */
-        public static final double EXTENSION_OPEN_LOOP_RAMP_SECONDS = 0.2; //TODO tune
-        public static final double EXTENSION_CLOSED_LOOP_RAMP_SECONDS = 0.2; //TODO tune
+        /** Open-loop intake roller voltage command (volts). */
+        public static final double ROLLER_VOLTAGE = 6.0; // TODO tune
+        /** Talon voltage ramp period (seconds) for intake extension motor commands. */
+        public static final double EXTENSION_VOLTAGE_RAMP_SECONDS = 0.2; // TODO tune
         public static final double EXTENSION_MAX_VELOCITY_METERS_PER_SEC = 2 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
         public static final double EXTENSION_MAX_ACCELERATION_METERS_PER_SEC_SQ = 1 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
         public static final double POSITION_TOLERANCE_METERS = .01 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
