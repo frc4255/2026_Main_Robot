@@ -12,15 +12,19 @@ import frc.robot.subsystems.Shooter.ShooterConstants;
 /**
  * Real hardware implementation for the turret pivot using only the TalonFX integrated encoder.
  *
- * <p><b>Startup requirement:</b> The TalonFX integrated encoder is relative — it tracks position
- * from wherever the motor shaft was when {@code setPosition()} was last called. The constructor
- * calls {@code turretMotor.setPosition(0.0)}, which defines the turret's current physical position
- * as zero. <b>The turret MUST be manually positioned at its mechanical zero (forward-facing) before
- * the robot is powered on.</b> Failure to do so will cause all auto-aim setpoints to be offset
- * by the startup error.
+ * <p><b>Convention:</b> The raw encoder is CW-positive, but all software values are converted to
+ * WPILib's CCW-positive convention. A 180° mount offset is applied so software 0° = forward-facing
+ * (the encoder physically reads 0 when facing backward).
+ *
+ * <p><b>Startup requirement:</b> The constructor zeros the encoder, which assumes the turret is
+ * physically at its backward-facing rest position (encoder zero). The mount offset then maps this
+ * to the correct software angle. If the turret is NOT at its rest position on startup, call
+ * {@code resetPositionRadians()} with the actual angle.
  */
 public class TurretIOReal implements TurretIO {
     private static final double TWO_PI = 2.0 * Math.PI;
+    /** Mount offset: encoder reads 0 when facing backward, software 0 = forward. */
+    private static final double MOUNT_OFFSET_RAD = ShooterConstants.Turret.TURRET_MOUNT_OFFSET_RAD;
 
     private final TalonFX turretMotor =
             new TalonFX(ShooterConstants.Turret.TURRET_MOTOR_ID, ShooterConstants.CANBUS);
@@ -58,7 +62,11 @@ public class TurretIOReal implements TurretIO {
         lastTimestamp = now;
 
         double motorRotations = turretMotor.getPosition().getValueAsDouble();
-        double measuredPositionRad = (motorRotations / ShooterConstants.Turret.TURRET_MOTOR_GEAR_RATIO) * TWO_PI;
+        // Negate for CCW-positive (WPILib convention) and subtract mount offset
+        // (encoder 0° = backward, software 0° = forward).
+        double measuredPositionRad =
+                -(motorRotations / ShooterConstants.Turret.TURRET_MOTOR_GEAR_RATIO) * TWO_PI
+                - MOUNT_OFFSET_RAD;
 
         if (ShooterConstants.Turret.MAX_ANGLE_RAD > ShooterConstants.Turret.MIN_ANGLE_RAD) {
             measuredPositionRad = MathUtil.clamp(
@@ -87,12 +95,14 @@ public class TurretIOReal implements TurretIO {
 
     @Override
     public void setVoltage(double volts) {
-        turretMotor.setControl(voltageRequest.withOutput(volts));
+        // Negate: positive software volts = CCW rotation, but motor CW = positive encoder,
+        // so we invert the command to match the negated encoder convention.
+        turretMotor.setControl(voltageRequest.withOutput(-volts));
     }
 
     @Override
     public void runOpenLoop(double percent) {
-        dutyCycleRequest.Output = percent;
+        dutyCycleRequest.Output = -percent; // Negate to match CCW-positive convention
         turretMotor.setControl(dutyCycleRequest);
     }
 
@@ -103,7 +113,11 @@ public class TurretIOReal implements TurretIO {
 
     @Override
     public void resetPositionRadians(double positionRadians) {
-        double targetRotations = (positionRadians / TWO_PI) * ShooterConstants.Turret.TURRET_ENCODER_GEAR_RATIO;
+        // Reverse the conversion applied in updateInputs:
+        //   software = -(motor / gearRatio) * 2π - mountOffset
+        //   motor = -(software + mountOffset) / 2π * gearRatio
+        double targetRotations = -(positionRadians + MOUNT_OFFSET_RAD) / TWO_PI
+                * ShooterConstants.Turret.TURRET_MOTOR_GEAR_RATIO;
         turretMotor.setPosition(targetRotations);
         lastPositionRad = positionRadians;
         lastVelocityRadPerSec = 0.0;

@@ -29,11 +29,13 @@ public class ShooterConstants {
     public class Turret {
         public static final int TURRET_MOTOR_ID = 30; //TODO set this to real CAN ID
 
-        // Gear ratio: motor rotations per one full turret output rotation.
-        // Update once mechanical gear ratios are finalized.
-        public static final double TURRET_ENCODER_GEAR_RATIO = 1.0;
+        public static final double TURRET_MOTOR_GEAR_RATIO = 27.4038; //For every 1 spin of turret, 27.4 spins of motor
 
-        public static final double TURRET_MOTOR_GEAR_RATIO = 27.4038; //For every 1 spin of turret, 23.75 spins of motor
+        /**
+         * Mount offset: the encoder reads 0 when the turret faces backward.
+         * Software convention is 0 = forward, so we subtract 180° in the IO layer.
+         */
+        public static final double TURRET_MOUNT_OFFSET_RAD = Math.toRadians(180.0);
 
         // Mechanical soft limits for the turret pivot (radians). Update after on-robot testing.
         // 370 deg span (5 deg overlap past +-180) gives a hysteresis zone so wrap-around

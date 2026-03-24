@@ -45,7 +45,10 @@ public class TurretIOSim implements TurretIO {
         inputs.currentAmps = Math.abs(appliedVolts) / RobotController.getBatteryVoltage() * 60.0;
         // Mirrors what turretMotor.getPosition() returns on real hardware: cumulative rotations
         // since last setPosition(), with no 0-1 wrapping.
-        inputs.motorPositionRotations = (positionRad / TWO_PI) * ShooterConstants.Turret.TURRET_ENCODER_GEAR_RATIO;
+        // Reverse of TurretIOReal's conversion: software = -(motor/gear)*2π - mountOffset
+        // => motor = -(software + mountOffset) / 2π * gear
+        inputs.motorPositionRotations = -(positionRad + ShooterConstants.Turret.TURRET_MOUNT_OFFSET_RAD)
+                / TWO_PI * ShooterConstants.Turret.TURRET_MOTOR_GEAR_RATIO;
     }
 
     @Override

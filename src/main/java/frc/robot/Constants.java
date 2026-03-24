@@ -340,10 +340,9 @@ public final class Constants {
                 new Entry(4.5, 30.0)
         };
 
-        /** Global yaw offset (degrees) applied when converting field yaw to turret frame. */
-        public static final double TURRET_SETPOINT_OFFSET_DEG = 0;
-        /** Heading sign to account for gyro/sign conventions (+1 normal WPILib CCW, -1 to invert). */
-        public static final double TURRET_HEADING_SIGN = -1.0;
+        // TURRET_SETPOINT_OFFSET_DEG and TURRET_HEADING_SIGN removed — the mount offset
+        // is now handled in TurretIOReal, and the heading sign is no longer needed because
+        // all coordinate frames use WPILib's CCW-positive convention.
 
         public static final double MAX_RANGE_METERS = 5.0;
 

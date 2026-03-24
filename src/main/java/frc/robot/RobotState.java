@@ -9,6 +9,8 @@ import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.math.util.Units;
+import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj.Timer;
 import frc.robot.subsystems.Shooter.ShooterConstants;
 import frc.robot.Supervisor.Mode;
@@ -105,20 +107,57 @@ public class RobotState {
                 new double[] {targetYawRad, turretSetFieldRad});
     }
 
+    /**
+     * Mirror a blue-alliance field position to the red side by flipping X across the field center.
+     * Y stays the same (field is symmetric left-to-right about the center line).
+     */
+    private static Translation2d mirrorForRed(Translation2d blueTarget) {
+        return new Translation2d(FieldLayout.FIELD_LENGTH - blueTarget.getX(), blueTarget.getY());
+    }
+
+    /** Returns true if we are on the red alliance. */
+    private static boolean isRedAlliance() {
+        return DriverStation.getAlliance().orElse(Alliance.Blue) == Alliance.Red;
+    }
+
+    /** Get the alliance-correct hub target. */
+    private Translation2d getAllianceHubTarget() {
+        Translation2d blueTarget = Constants.FieldZones.DEFAULT_HUB_TARGET;
+        return isRedAlliance() ? mirrorForRed(blueTarget) : blueTarget;
+    }
+
+    /** Get the alliance-correct shuttle target. */
+    private Translation2d getAllianceShuttleTarget() {
+        Translation2d blueTarget = Constants.FieldZones.SHUTTLE_TARGET;
+        return isRedAlliance() ? mirrorForRed(blueTarget) : blueTarget;
+    }
+
     private void updateTargetForPose(Pose2d pose) {
         if (shuttleOverride == ShuttleOverride.FORCE_HUB) {
-            activeTarget = Constants.FieldZones.DEFAULT_HUB_TARGET;
+            activeTarget = getAllianceHubTarget();
             return;
         }
         if (shuttleOverride == ShuttleOverride.FORCE_SHUTTLE) {
-            activeTarget = Constants.FieldZones.SHUTTLE_TARGET;
+            activeTarget = getAllianceShuttleTarget();
             return;
         }
 
-        if (pose.getX() > Constants.FieldZones.NEUTRAL_ZONE_MAX_X_METERS) {
-            activeTarget = Constants.FieldZones.DEFAULT_HUB_TARGET;
+        // Auto mode: use field position to decide hub vs shuttle.
+        // Blue alliance: high X = near hub → shoot at hub; low X = far from hub → shuttle.
+        // Red alliance: low X = near hub → shoot at hub; high X = far from hub → shuttle.
+        double neutralZoneThreshold = Constants.FieldZones.NEUTRAL_ZONE_MAX_X_METERS;
+        boolean nearHub;
+        if (isRedAlliance()) {
+            // Red hub is at high X (mirrored), so robot at low X is near their hub
+            nearHub = pose.getX() < (FieldLayout.FIELD_LENGTH - neutralZoneThreshold);
         } else {
-            activeTarget = Constants.FieldZones.SHUTTLE_TARGET;
+            nearHub = pose.getX() > neutralZoneThreshold;
+        }
+
+        if (nearHub) {
+            activeTarget = getAllianceHubTarget();
+        } else {
+            activeTarget = getAllianceShuttleTarget();
         }
     }
 
@@ -135,12 +174,12 @@ public class RobotState {
     }
 
     /**
-     * Compute turret aiming goal and velocity feedforward following the field-relative spec.
+     * Compute turret aiming goal and velocity feedforward.
      *
-     * <p>The returned goal is robot-relative (turret frame) and unwrapped, clamped to the mechanical
-     * limits. Velocity feedforward compensates for robot yaw rate so the turret stays pointed in the
-     * field frame while the chassis rotates. Clamping/unwrapping is anchored in field frame so the
-     * effective zero follows chassis rotation.
+     * <p>Uses {@code Rotation2d.relativeTo()} for the field→robot frame conversion (type-safe,
+     * handles wrapping), then unwraps via a k×2π candidate search to map into the turret's
+     * accumulating encoder space. Velocity feedforward compensates for robot yaw rate so the turret
+     * stays pointed in the field frame while the chassis rotates.
      */
     public TurretControlOutput calculateTurretControl(
             Rotation2d robotHeading,
@@ -149,17 +188,17 @@ public class RobotState {
             double turretVelocityRadPerSec,
             double dtSeconds) {
         ShotModel.ShotSetpoint shot = getShotSetpoint();
-        double offsetRad = Math.toRadians(Constants.ShotParameters.TURRET_SETPOINT_OFFSET_DEG);
-        double headingSign = Constants.ShotParameters.TURRET_HEADING_SIGN;
-        double goalFieldRad = shot.turretYaw().getRadians();
-        double robotHeadingRad = robotHeading.getRadians() * headingSign;
-        double robotOmega = robotAngularRateRadPerSec * headingSign;
+        Rotation2d goalField = shot.turretYaw();
+        double goalFieldRad = goalField.getRadians();
+        double robotHeadingRad = robotHeading.getRadians();
 
-        // Robot-frame target bearing, unwrapped to preserve continuity with accumulated heading.
-        double robotRelativeSetpoint = goalFieldRad - robotHeadingRad + offsetRad;
+        // Convert field-relative goal to robot-relative using Rotation2d.relativeTo().
+        // This gives a correctly wrapped result in (-π, π].
+        Rotation2d robotRelative = goalField.relativeTo(robotHeading);
+        double robotRelativeWrapped = robotRelative.getRadians();
 
         if (!turretGoalInitialized) {
-            lastTurretGoalFieldRad = turretCurrentRad - offsetRad + robotHeadingRad;
+            lastTurretGoalFieldRad = turretCurrentRad + robotHeadingRad;
             turretGoalInitialized = true;
         }
 
@@ -167,13 +206,13 @@ public class RobotState {
         double max = ShooterConstants.Turret.MAX_ANGLE_RAD - TURRET_MARGIN_RAD;
         boolean foundInRange = false;
         int selectedK = lastTurretWrapK;
-        double bestCandidate = robotRelativeSetpoint + selectedK * TWO_PI;
+        double bestCandidate = robotRelativeWrapped + selectedK * TWO_PI;
         double bestError = Double.POSITIVE_INFINITY;
 
-        // First, search for candidates inside the legal window. If none exist, fall back to the
-        // closest candidate regardless of range, then clamp.
+        // Unwrap: search for the k×2π offset that places the candidate closest to the current
+        // turret position while staying within the mechanical soft limits if possible.
         for (int k = -3; k <= 3; k++) {
-            double candidate = robotRelativeSetpoint + k * TWO_PI;
+            double candidate = robotRelativeWrapped + k * TWO_PI;
             double err = Math.abs(candidate - turretCurrentRad);
             boolean inRange = candidate >= min && candidate <= max;
 
@@ -194,8 +233,8 @@ public class RobotState {
         lastTurretWrapK = selectedK;
 
         double bestRobot = MathUtil.clamp(bestCandidate, min, max);
-        double unwrappedField = bestCandidate - offsetRad + robotHeadingRad;
-        double bestField = bestRobot - offsetRad + robotHeadingRad;
+        double unwrappedField = bestCandidate + robotHeadingRad;
+        double bestField = bestRobot + robotHeadingRad;
 
         double safeDt = dtSeconds > 1e-6 && dtSeconds < 0.5 ? dtSeconds : 0.02;
         double rawFieldVel = (bestField - lastTurretGoalFieldRad) / safeDt;
@@ -203,7 +242,8 @@ public class RobotState {
                 rawFieldVel,
                 -ShooterConstants.Turret.TURRET_MAX_VELOCITY_RAD_PER_SEC,
                 ShooterConstants.Turret.TURRET_MAX_VELOCITY_RAD_PER_SEC);
-        double compensatedVel = desiredFieldVel - robotOmega;
+        // Robot rotates CCW at +ω → turret must rotate CW at -ω relative to robot to hold field heading.
+        double compensatedVel = desiredFieldVel - robotAngularRateRadPerSec;
 
         // Field-frame yaw of the commanded setpoint (for visualization)
         double turretSetFieldRad = MathUtil.angleModulus(bestField);
@@ -212,12 +252,12 @@ public class RobotState {
 
         Logger.recordOutput("Turret/GoalFieldRad", goalFieldRad);
         Logger.recordOutput("Turret/RobotHeadingRad", robotHeadingRad);
-        Logger.recordOutput("Turret/RobotRelSetpointRad", robotRelativeSetpoint);
+        Logger.recordOutput("Turret/RobotRelWrappedRad", robotRelativeWrapped);
         Logger.recordOutput("Turret/UnwrappedCandidateRad", bestCandidate);
         Logger.recordOutput("Turret/ClampedGoalRad", bestRobot);
         Logger.recordOutput("Turret/SelectedWrapK", selectedK);
         Logger.recordOutput("Turret/DesiredFieldVelRadPerSec", desiredFieldVel);
-        Logger.recordOutput("Turret/RobotOmegaRadPerSec", robotOmega);
+        Logger.recordOutput("Turret/RobotOmegaRadPerSec", robotAngularRateRadPerSec);
         Logger.recordOutput("Turret/CompensatedVelRadPerSec", compensatedVel);
         Logger.recordOutput("Turret/MeasPositionRad", turretCurrentRad);
         Logger.recordOutput("Turret/MeasVelocityRadPerSec", turretVelocityRadPerSec);
@@ -227,15 +267,13 @@ public class RobotState {
                 bestRobot,
                 compensatedVel,
                 turretSetFieldRad,
-                robotRelativeSetpoint,
+                robotRelativeWrapped,
                 unwrappedField,
                 desiredFieldVel);
     }
 
     public void resetTurretGoal(double turretCurrentRad, Rotation2d robotHeading) {
-        double offsetRad = Math.toRadians(Constants.ShotParameters.TURRET_SETPOINT_OFFSET_DEG);
-        double headingSign = Constants.ShotParameters.TURRET_HEADING_SIGN;
-        lastTurretGoalFieldRad = turretCurrentRad - offsetRad + robotHeading.getRadians() * headingSign;
+        lastTurretGoalFieldRad = turretCurrentRad + robotHeading.getRadians();
         turretGoalInitialized = true;
         lastTurretWrapK = 0;
     }
@@ -277,7 +315,11 @@ public class RobotState {
     }
 
     public boolean isInNeutralZone() {
-        return latestPose.getX() <= Constants.FieldZones.NEUTRAL_ZONE_MAX_X_METERS;
+        double threshold = Constants.FieldZones.NEUTRAL_ZONE_MAX_X_METERS;
+        if (isRedAlliance()) {
+            return latestPose.getX() >= (FieldLayout.FIELD_LENGTH - threshold);
+        }
+        return latestPose.getX() <= threshold;
     }
 
     /** Returns true when the robot is under the trench run and the hood must be stowed to avoid shearing. */

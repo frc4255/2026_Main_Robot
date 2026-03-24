@@ -172,13 +172,12 @@ public class SimVisualizer {
     }
 
     private void updateTurret(double dt) {
-        double headingSign = Constants.ShotParameters.TURRET_HEADING_SIGN;
-        double robotHeadingRad = headingSupplier.get().getRadians() * headingSign;
+        Rotation2d robotHeading = headingSupplier.get();
         Rotation2d fieldSetpoint = robotState != null ? robotState.getLastTurretFieldSetpoint() : null;
 
         // Use the ghost/debug field setpoint converted to robot frame; fall back to measured turret.
         double targetVisualRad = (fieldSetpoint != null)
-                ? (fieldSetpoint.getRadians() - robotHeadingRad)
+                ? fieldSetpoint.relativeTo(robotHeading).getRadians()
                 : turret.getAngleRadians();
         visualTurretDeg = Math.toDegrees(targetVisualRad);
 

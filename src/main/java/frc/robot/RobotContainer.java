@@ -55,8 +55,7 @@ public class RobotContainer {
         new Transform3d(new Translation3d(
             Units.inchesToMeters(-11.037971), 
             Units.inchesToMeters(10.537971), 
-            Units.inchesToMeters(9.029223)), //TODO re-do offsets
-
+            Units.inchesToMeters(9.029223)),
         new Rotation3d(
             Units.degreesToRadians(0), 
             Units.degreesToRadians(-28.125), 
@@ -66,7 +65,7 @@ public class RobotContainer {
         new Transform3d(new Translation3d(
             Units.inchesToMeters(-11.037971), 
             Units.inchesToMeters(-10.537971), 
-            Units.inchesToMeters(9.029223)), //TODO re-do offsets
+            Units.inchesToMeters(9.029223)), 
 
         new Rotation3d(
             Units.degreesToRadians(0), 
