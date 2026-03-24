@@ -37,11 +37,16 @@ public class ShooterConstants {
          */
         public static final double TURRET_MOUNT_OFFSET_RAD = Math.toRadians(180.0);
 
-        // Mechanical soft limits for the turret pivot (radians). Update after on-robot testing.
-        // 370 deg span (5 deg overlap past +-180) gives a hysteresis zone so wrap-around
-        // is stable and does not thrash when the target oscillates near the +-180 seam.
-        public static final double MIN_ANGLE_RAD = Math.toRadians(-190); // -185 deg
-        public static final double MAX_ANGLE_RAD = Math.toRadians(190);  // +185 deg
+        // Mechanical soft limits for the turret pivot (radians).
+        // Physical travel is ±190° from the backward rest position.
+        // Since software 0° = forward and rest = -180°, the reachable range is:
+        //   CCW limit: -180° + 190° = +10°
+        //   CW limit:  -180° - 190° = -370°
+        // The 20° overlap near forward ([-10°, +10°]) means the k×2π unwrap search
+        // can approach forward from either side; the side closest to the current
+        // position is chosen automatically.
+        public static final double MIN_ANGLE_RAD = Math.toRadians(-370.0);
+        public static final double MAX_ANGLE_RAD = Math.toRadians(10.0);
 
         // Profiled PID gains and motion constraints (radians). TODO: tune on robot.
         public static final double TURRET_kP = 5.5;
