@@ -17,12 +17,9 @@ public class IntakeIOReal implements IntakeIO {
 
     public IntakeIOReal() {
         TalonFXConfiguration extensionConfig = new TalonFXConfiguration();
-        extensionConfig.OpenLoopRamps.DutyCycleOpenLoopRampPeriod = Constants.Intake.EXTENSION_OPEN_LOOP_RAMP_SECONDS;
-        extensionConfig.OpenLoopRamps.VoltageOpenLoopRampPeriod = Constants.Intake.EXTENSION_OPEN_LOOP_RAMP_SECONDS;
-        extensionConfig.ClosedLoopRamps.DutyCycleClosedLoopRampPeriod =
-                Constants.Intake.EXTENSION_CLOSED_LOOP_RAMP_SECONDS;
+        extensionConfig.OpenLoopRamps.VoltageOpenLoopRampPeriod = Constants.Intake.EXTENSION_VOLTAGE_RAMP_SECONDS;
         extensionConfig.ClosedLoopRamps.VoltageClosedLoopRampPeriod =
-                Constants.Intake.EXTENSION_CLOSED_LOOP_RAMP_SECONDS;
+                Constants.Intake.EXTENSION_VOLTAGE_RAMP_SECONDS;
         extensionMotor.getConfigurator().apply(extensionConfig);
 
         TalonFXConfiguration rollerConfig = new TalonFXConfiguration();
@@ -55,9 +52,16 @@ public class IntakeIOReal implements IntakeIO {
     }
 
     @Override
+    public void setRollerVoltage(double volts) {
+        double clampedVolts = Math.max(-RobotController.getBatteryVoltage(),
+                Math.min(RobotController.getBatteryVoltage(), volts));
+        rollerMotor.setControl(rollerVoltage.withOutput(clampedVolts));
+    }
+
+    @Override
     public void setRollerPercent(double percent) {
         double clampedPercent = Math.max(-1.0, Math.min(1.0, percent));
-        rollerMotor.setControl(rollerVoltage.withOutput(clampedPercent * RobotController.getBatteryVoltage()));
+        setRollerVoltage(clampedPercent * RobotController.getBatteryVoltage());
     }
 
     @Override

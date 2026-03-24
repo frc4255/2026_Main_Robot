@@ -68,7 +68,13 @@ public class IntakeIOSim implements IntakeIO {
 
     @Override
     public void setRollerPercent(double percent) {
-        rollerAppliedVolts = MathUtil.clamp(percent, -1.0, 1.0) * RobotController.getBatteryVoltage();
+        setRollerVoltage(MathUtil.clamp(percent, -1.0, 1.0) * RobotController.getBatteryVoltage());
+    }
+
+    @Override
+    public void setRollerVoltage(double volts) {
+        rollerAppliedVolts =
+                MathUtil.clamp(volts, -RobotController.getBatteryVoltage(), RobotController.getBatteryVoltage());
     }
 
     @Override

@@ -35,9 +35,10 @@ public class VisionSubsystem extends SubsystemBase {
             Optional<PoseAndTimestampAndDev> camEst = cam.getEstimate();
             if (camEst.isPresent()) {
                 results.add(camEst.get());
-                Logger.recordOutput("Camera " + cam + " Pose", camEst.get().getPose());
             }
         }
+
+        Logger.recordOutput("Vision/ValidMeasurementCount", results.size());
     }  
 
     public List<PoseAndTimestampAndDev> getResults() {
