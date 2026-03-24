@@ -78,9 +78,18 @@ public final class TuningManager {
             new TunableNumber("Turret/kA", realOrSim(
                     ShooterConstants.Turret.TURRET_FEEDFORWARD_kA,
                     SimConstants.Tuning.Turret.TURRET_FEEDFORWARD_kA));
-    /** Manually command a turret angle for testing (NaN = use auto-aim). */
+    /**
+     * Manually command a robot-relative turret angle for testing (NaN = don't override).
+     * 0° = forward, positive = CCW. Takes lower priority than TestFieldAngleDeg.
+     */
     public static final TunableNumber TURRET_TEST_ANGLE_DEG =
-            new TunableNumber("Turret/TestAngleDeg", Double.NaN);
+            new TunableNumber("Turret/TestRobotAngleDeg", Double.NaN);
+    /**
+     * Manually command a field-relative turret angle for testing (NaN = don't override).
+     * 0° = field +X direction. Takes priority over TestRobotAngleDeg when both are set.
+     */
+    public static final TunableNumber TURRET_TEST_FIELD_ANGLE_DEG =
+            new TunableNumber("Turret/TestFieldAngleDeg", Double.NaN);
     /**
      * Target override for tuning mode. Only active when {@link #isTuningMode()} is true.
      * <ul>

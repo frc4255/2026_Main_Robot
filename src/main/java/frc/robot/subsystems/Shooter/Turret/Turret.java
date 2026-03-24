@@ -23,7 +23,6 @@ public class Turret extends SubsystemBase {
 
     private double goalVelocityFeedforwardRadPerSec = 0.0;
 
-    @SuppressWarnings("unused")
     private final Supplier<Pose2d> poseSupplier;
 
     private double goalAngleRad = 0.0;
@@ -185,15 +184,28 @@ public class Turret extends SubsystemBase {
             return;
         }
 
-        // Tuning mode: dashboard angle overrides auto-aim
+        // Tuning mode: dashboard angle overrides auto-aim.
+        // Priority: field-relative angle > robot-relative angle > auto-aim.
         if (TuningManager.isTuningMode()) {
-            double testDeg = TuningManager.TURRET_TEST_ANGLE_DEG.get();
-            if (!Double.isNaN(testDeg)) {
-                setGoalDegrees(testDeg);
+            double fieldDeg = TuningManager.TURRET_TEST_FIELD_ANGLE_DEG.get();
+            double robotDeg = TuningManager.TURRET_TEST_ANGLE_DEG.get();
+
+            if (!Double.isNaN(fieldDeg)) {
+                // Convert field-relative goal to robot-relative using current heading.
+                Rotation2d robotHeading = poseSupplier.get().getRotation();
+                Rotation2d robotRelative = Rotation2d.fromDegrees(fieldDeg).relativeTo(robotHeading);
+                setGoalRadians(robotRelative.getRadians());
+                Logger.recordOutput("Turret/TuningAngleSource", "FIELD");
+            } else if (!Double.isNaN(robotDeg)) {
+                setGoalDegrees(robotDeg);
+                Logger.recordOutput("Turret/TuningAngleSource", "ROBOT");
+            } else {
+                Logger.recordOutput("Turret/TuningAngleSource", "AUTO_AIM");
             }
             Logger.recordOutput("Turret/TuningMode", true);
         } else {
             Logger.recordOutput("Turret/TuningMode", false);
+            Logger.recordOutput("Turret/TuningAngleSource", "NONE");
         }
 
         runController();
