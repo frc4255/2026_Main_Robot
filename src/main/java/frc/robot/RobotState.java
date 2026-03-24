@@ -84,6 +84,7 @@ public class RobotState {
         Logger.recordOutput("ShotModel/HoodDeg", shot.hoodDegrees());
         Logger.recordOutput("ShotModel/FlywheelRPM", shot.flywheelRpm());
         Logger.recordOutput("ShotModel/RangeMeters", shot.rangeMeters());
+        Logger.recordOutput("Turret/ActiveAimPose", new Pose2d(activeTarget, shot.turretYaw()));
 
         // Ghost line visualization: target vector and turret setpoint vector in field frame
         double ghostLength = 2.0; // meters

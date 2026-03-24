@@ -368,8 +368,8 @@ public final class Constants {
     }
 
     public static final class LEDs {
-        public static final int CANDLE_ID = 0; // TODO: set to real CAN ID
-        public static final int LED_COUNT = 64;
+        public static final int CANDLE_ID = 0;
+        public static final int LED_COUNT = 111;
     }
 
     public static final class Power {
