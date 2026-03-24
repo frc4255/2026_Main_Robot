@@ -34,10 +34,10 @@ public class Turret extends SubsystemBase {
     private enum ControlMode { TRACKING, PROFILING }
     private ControlMode controlMode = ControlMode.TRACKING;
 
-    private final TrapezoidProfile profile = new TrapezoidProfile(
-            new TrapezoidProfile.Constraints(
-                    ShooterConstants.Turret.TURRET_MAX_VELOCITY_RAD_PER_SEC,
-                    ShooterConstants.Turret.TURRET_MAX_ACCELERATION_RAD_PER_SEC_SQ));
+    private TrapezoidProfile.Constraints profileConstraints = new TrapezoidProfile.Constraints(
+            ShooterConstants.Turret.TURRET_MAX_VELOCITY_RAD_PER_SEC,
+            ShooterConstants.Turret.TURRET_MAX_ACCELERATION_RAD_PER_SEC_SQ);
+    private TrapezoidProfile profile = new TrapezoidProfile(profileConstraints);
 
     /** Theoretical profile state (position + velocity) advanced each loop during PROFILING. */
     private TrapezoidProfile.State profileCurrent = new TrapezoidProfile.State(0.0, 0.0);
@@ -156,7 +156,7 @@ public class Turret extends SubsystemBase {
         io.stop();
     }
 
-    /** Pull live PID gains from the dashboard and apply them. */
+    /** Pull live PID gains and profile constraints from the dashboard and apply them. */
     private void updateGainsFromDashboard() {
         double newP = TuningManager.TURRET_kP.get();
         double newI = TuningManager.TURRET_kI.get();
@@ -165,6 +165,16 @@ public class Turret extends SubsystemBase {
                 || Math.abs(newI - controller.getI()) > 1e-9
                 || Math.abs(newD - controller.getD()) > 1e-9) {
             controller.setPID(newP, newI, newD);
+        }
+
+        double newMaxVelocity =
+                Math.max(1e-4, TuningManager.TURRET_PROFILE_MAX_VELOCITY_RAD_PER_SEC.get());
+        double newMaxAcceleration =
+                Math.max(1e-4, TuningManager.TURRET_PROFILE_MAX_ACCELERATION_RAD_PER_SEC_SQ.get());
+        if (Math.abs(newMaxVelocity - profileConstraints.maxVelocity) > 1e-9
+                || Math.abs(newMaxAcceleration - profileConstraints.maxAcceleration) > 1e-9) {
+            profileConstraints = new TrapezoidProfile.Constraints(newMaxVelocity, newMaxAcceleration);
+            profile = new TrapezoidProfile(profileConstraints);
         }
     }
 
@@ -277,6 +287,8 @@ public class Turret extends SubsystemBase {
         Logger.recordOutput("Turret/ControlMode", controlMode.toString());
         Logger.recordOutput("Turret/GoalRad", goalAngleRad);
         Logger.recordOutput("Turret/CommittedGoalRad", committedGoalRad);
+        Logger.recordOutput("Turret/ProfileMaxVelocityRadPerSec", profileConstraints.maxVelocity);
+        Logger.recordOutput("Turret/ProfileMaxAccelerationRadPerSecSq", profileConstraints.maxAcceleration);
         Logger.recordOutput("Turret/ProfilePositionRad", profileCurrent.position);
         Logger.recordOutput("Turret/ProfileVelocityRadPerSec", profileCurrent.velocity);
         Logger.recordOutput("Turret/PIDTargetRad", pidTarget);

@@ -78,6 +78,14 @@ public final class TuningManager {
             new TunableNumber("Turret/kA", realOrSim(
                     ShooterConstants.Turret.TURRET_FEEDFORWARD_kA,
                     SimConstants.Tuning.Turret.TURRET_FEEDFORWARD_kA));
+    public static final TunableNumber TURRET_PROFILE_MAX_VELOCITY_RAD_PER_SEC =
+            new TunableNumber(
+                    "Turret/ProfileMaxVelocityRadPerSec",
+                    ShooterConstants.Turret.TURRET_MAX_VELOCITY_RAD_PER_SEC);
+    public static final TunableNumber TURRET_PROFILE_MAX_ACCELERATION_RAD_PER_SEC_SQ =
+            new TunableNumber(
+                    "Turret/ProfileMaxAccelerationRadPerSecSq",
+                    ShooterConstants.Turret.TURRET_MAX_ACCELERATION_RAD_PER_SEC_SQ);
     /**
      * Manually command a robot-relative turret angle for testing (9999 = disabled).
      * 0° = forward, positive = CCW. Takes lower priority than TestFieldAngleDeg.
