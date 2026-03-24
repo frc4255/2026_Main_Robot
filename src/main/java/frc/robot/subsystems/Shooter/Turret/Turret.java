@@ -6,7 +6,9 @@ import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.math.trajectory.TrapezoidProfile;
 import edu.wpi.first.wpilibj.RobotBase;
+import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.TestModeUtil;
 import frc.robot.subsystems.Shooter.ShooterConstants;
@@ -26,6 +28,22 @@ public class Turret extends SubsystemBase {
 
     private double goalAngleRad = 0.0;
     private boolean goalInitialized = false;
+
+    // ── Hybrid profiled controller ──────────────────────────────────────────
+    private enum ControlMode { TRACKING, PROFILING }
+    private ControlMode controlMode = ControlMode.TRACKING;
+
+    private final TrapezoidProfile profile = new TrapezoidProfile(
+            new TrapezoidProfile.Constraints(
+                    ShooterConstants.Turret.TURRET_MAX_VELOCITY_RAD_PER_SEC,
+                    ShooterConstants.Turret.TURRET_MAX_ACCELERATION_RAD_PER_SEC_SQ));
+
+    /** Theoretical profile state (position + velocity) advanced each loop during PROFILING. */
+    private TrapezoidProfile.State profileCurrent = new TrapezoidProfile.State(0.0, 0.0);
+    /** The profile endpoint committed when PROFILING began; used for deadband filtering. */
+    private double committedGoalRad = 0.0;
+
+    private double lastTimestampSec = Timer.getFPGATimestamp();
 
     public Turret(Supplier<Pose2d> poseSupplier) {
         this(RobotBase.isReal() ? new TurretIOReal() : new TurretIOSim(), poseSupplier);
@@ -61,9 +79,30 @@ public class Turret extends SubsystemBase {
     }
 
     private void setGoalInternal(double angleRad, double velocityFeedforwardRadPerSec, double referenceAngleRad) {
-        goalAngleRad = clampToLimits(angleRad, referenceAngleRad);
+        double clamped = clampToLimits(angleRad, referenceAngleRad);
         goalVelocityFeedforwardRadPerSec = velocityFeedforwardRadPerSec;
         goalInitialized = true;
+
+        if (controlMode == ControlMode.PROFILING) {
+            if (Math.abs(clamped - committedGoalRad) < ShooterConstants.Turret.PROFILE_GOAL_DEADBAND_RAD) {
+                // Small perturbation during profiling — ignore to avoid re-planning every loop.
+                return;
+            }
+            // Goal has moved outside the deadband; update the committed endpoint.
+            // TrapezoidProfile.calculate() will adapt smoothly from the current profile state.
+            committedGoalRad = clamped;
+            goalAngleRad = clamped;
+            return;
+        }
+
+        // TRACKING mode: check if the requested move is large enough to require profiling.
+        if (Math.abs(clamped - inputs.positionRad) > ShooterConstants.Turret.PROFILE_THRESHOLD_RAD) {
+            controlMode = ControlMode.PROFILING;
+            profileCurrent = new TrapezoidProfile.State(inputs.positionRad, inputs.velocityRadPerSec);
+            committedGoalRad = clamped;
+        }
+
+        goalAngleRad = clamped;
     }
 
     /** Set a field-relative goal (world angle), compensating for chassis heading. */
@@ -74,6 +113,9 @@ public class Turret extends SubsystemBase {
 
     public void resetPositionRadians(double positionRad) {
         goalAngleRad = clampToLimits(positionRad, positionRad);
+        committedGoalRad = goalAngleRad;
+        profileCurrent = new TrapezoidProfile.State(goalAngleRad, 0.0);
+        controlMode = ControlMode.TRACKING;
         controller.reset();
         controller.setSetpoint(goalAngleRad);
         goalInitialized = true;
@@ -94,6 +136,8 @@ public class Turret extends SubsystemBase {
     }
 
     public boolean atGoal() {
+        // Still executing a large-angle profile — not safe to shoot yet.
+        if (controlMode == ControlMode.PROFILING) return false;
         return controller.atSetpoint();
     }
 
@@ -161,23 +205,61 @@ public class Turret extends SubsystemBase {
     }
 
     private void runController() {
+        double now = Timer.getFPGATimestamp();
+        double dt = now - lastTimestampSec;
+        if (dt <= 0.0 || dt > 0.1) dt = 0.02;
+        lastTimestampSec = now;
+
         if (!goalInitialized) {
             goalAngleRad = clampToLimits(inputs.positionRad, inputs.positionRad);
+            profileCurrent = new TrapezoidProfile.State(inputs.positionRad, 0.0);
+            committedGoalRad = goalAngleRad;
             controller.reset();
-            controller.setSetpoint(goalAngleRad);
             goalInitialized = true;
+            controlMode = ControlMode.TRACKING;
         }
 
-        double pidOutput = controller.calculate(inputs.positionRad, goalAngleRad);
-        double ffVolts = computeFeedforward(goalVelocityFeedforwardRadPerSec);
+        double pidTarget;
+        double ffVelocityRadPerSec;
+
+        if (controlMode == ControlMode.PROFILING) {
+            // Advance the theoretical profile state by dt toward the committed goal.
+            TrapezoidProfile.State goalState = new TrapezoidProfile.State(committedGoalRad, 0.0);
+            profileCurrent = profile.calculate(dt, profileCurrent, goalState);
+
+            pidTarget = profileCurrent.position;
+            ffVelocityRadPerSec = profileCurrent.velocity; // kS/kV based on profile velocity
+
+            // Switch back to pure PID once the profile has converged to the goal.
+            boolean profileDone =
+                    Math.abs(profileCurrent.position - committedGoalRad)
+                            < ShooterConstants.Turret.TURRET_POSITION_TOLERANCE_RAD
+                    && Math.abs(profileCurrent.velocity) < 0.05; // rad/s threshold
+            if (profileDone) {
+                controlMode = ControlMode.TRACKING;
+                goalAngleRad = committedGoalRad;
+                controller.reset();
+            }
+        } else {
+            // TRACKING: pure PID with auto-aim velocity feedforward.
+            pidTarget = goalAngleRad;
+            ffVelocityRadPerSec = goalVelocityFeedforwardRadPerSec;
+        }
+
+        double pidOutput = controller.calculate(inputs.positionRad, pidTarget);
+        double ffVolts = computeFeedforward(ffVelocityRadPerSec);
         double volts = MathUtil.clamp(pidOutput + ffVolts, -12.0, 12.0);
 
         io.setVoltage(volts);
 
+        Logger.recordOutput("Turret/ControlMode", controlMode.toString());
         Logger.recordOutput("Turret/GoalRad", goalAngleRad);
-        Logger.recordOutput("Turret/ControllerSetpointRad", controller.getSetpoint());
-        Logger.recordOutput("Turret/PIDPositionErrorRad", goalAngleRad - inputs.positionRad);
-        Logger.recordOutput("Turret/VelocityFeedforwardRadPerSec", goalVelocityFeedforwardRadPerSec);
+        Logger.recordOutput("Turret/CommittedGoalRad", committedGoalRad);
+        Logger.recordOutput("Turret/ProfilePositionRad", profileCurrent.position);
+        Logger.recordOutput("Turret/ProfileVelocityRadPerSec", profileCurrent.velocity);
+        Logger.recordOutput("Turret/PIDTargetRad", pidTarget);
+        Logger.recordOutput("Turret/PIDPositionErrorRad", pidTarget - inputs.positionRad);
+        Logger.recordOutput("Turret/VelocityFeedforwardRadPerSec", ffVelocityRadPerSec);
         Logger.recordOutput("Turret/AppliedVolts", volts);
     }
 

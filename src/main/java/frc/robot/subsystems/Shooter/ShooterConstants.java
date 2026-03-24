@@ -54,6 +54,18 @@ public class ShooterConstants {
         public static final double TURRET_FEEDFORWARD_kV = 0.0; //TODO tune this
         public static final double TURRET_FEEDFORWARD_kS = 0.0; //TODO tune this
         public static final double TURRET_FEEDFORWARD_kA = 0.0; //TODO tune this
+
+        /**
+         * Movement size threshold (radians) above which the TrapezoidProfile is engaged instead
+         * of the pure PID. Prevents belt-skip on large angle commands.
+         */
+        public static final double PROFILE_THRESHOLD_RAD = Math.toRadians(30.0);
+        /**
+         * Goal change deadband (radians) during profiled motion. Goal updates smaller than this
+         * are ignored so that auto-aim jitter does not re-plan the profile every loop.
+         */
+        public static final double PROFILE_GOAL_DEADBAND_RAD = Math.toRadians(5.0);
+
         /** Talon ramp periods (seconds) to soften turret voltage/percent transients. */
         public static final double TURRET_OPEN_LOOP_RAMP_SECONDS = 0.55; //TODO tune
         public static final double TURRET_CLOSED_LOOP_RAMP_SECONDS = 0.55; //TODO tune
