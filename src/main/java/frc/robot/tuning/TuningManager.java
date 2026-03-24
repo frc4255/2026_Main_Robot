@@ -81,6 +81,16 @@ public final class TuningManager {
     /** Manually command a turret angle for testing (NaN = use auto-aim). */
     public static final TunableNumber TURRET_TEST_ANGLE_DEG =
             new TunableNumber("Turret/TestAngleDeg", Double.NaN);
+    /**
+     * Target override for tuning mode. Only active when {@link #isTuningMode()} is true.
+     * <ul>
+     *   <li>0 = AUTO (normal field-position-based selection)</li>
+     *   <li>1 = FORCE_HUB (always aim at alliance hub)</li>
+     *   <li>2 = FORCE_SHUTTLE (always aim at shuttle target)</li>
+     * </ul>
+     */
+    public static final TunableNumber TURRET_TARGET_OVERRIDE =
+            new TunableNumber("Turret/TargetOverride", 0.0);
 
     // ────────────────────────── VARIABLE HOOD ──────────────────────────
     public static final TunableNumber HOOD_kP =

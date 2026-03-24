@@ -13,6 +13,7 @@ import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj.Timer;
 import frc.robot.subsystems.Shooter.ShooterConstants;
+import frc.robot.tuning.TuningManager;
 import frc.robot.Supervisor.Mode;
 import frc.robot.util.ShotModel;
 import org.littletonrobotics.junction.Logger;
@@ -133,12 +134,28 @@ public class RobotState {
     }
 
     private void updateTargetForPose(Pose2d pose) {
+        // Tuning-mode dashboard override takes highest priority.
+        if (TuningManager.isTuningMode()) {
+            int override = (int) Math.round(TuningManager.TURRET_TARGET_OVERRIDE.get());
+            if (override == 1) {
+                activeTarget = getAllianceHubTarget();
+                Logger.recordOutput("RobotState/TargetOverride", "TUNING_HUB");
+                return;
+            } else if (override == 2) {
+                activeTarget = getAllianceShuttleTarget();
+                Logger.recordOutput("RobotState/TargetOverride", "TUNING_SHUTTLE");
+                return;
+            }
+        }
+
         if (shuttleOverride == ShuttleOverride.FORCE_HUB) {
             activeTarget = getAllianceHubTarget();
+            Logger.recordOutput("RobotState/TargetOverride", "FORCE_HUB");
             return;
         }
         if (shuttleOverride == ShuttleOverride.FORCE_SHUTTLE) {
             activeTarget = getAllianceShuttleTarget();
+            Logger.recordOutput("RobotState/TargetOverride", "FORCE_SHUTTLE");
             return;
         }
 
@@ -148,7 +165,6 @@ public class RobotState {
         double neutralZoneThreshold = Constants.FieldZones.NEUTRAL_ZONE_MAX_X_METERS;
         boolean nearHub;
         if (isRedAlliance()) {
-            // Red hub is at high X (mirrored), so robot at low X is near their hub
             nearHub = pose.getX() < (FieldLayout.FIELD_LENGTH - neutralZoneThreshold);
         } else {
             nearHub = pose.getX() > neutralZoneThreshold;
@@ -156,8 +172,10 @@ public class RobotState {
 
         if (nearHub) {
             activeTarget = getAllianceHubTarget();
+            Logger.recordOutput("RobotState/TargetOverride", "AUTO_HUB");
         } else {
             activeTarget = getAllianceShuttleTarget();
+            Logger.recordOutput("RobotState/TargetOverride", "AUTO_SHUTTLE");
         }
     }
 
