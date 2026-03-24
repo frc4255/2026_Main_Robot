@@ -1,38 +1,43 @@
 package frc.robot.subsystems.LEDs;
 
-import com.ctre.phoenix.led.CANdle;
-import com.ctre.phoenix.led.CANdleConfiguration;
-import com.ctre.phoenix.led.CANdle.LEDStripType;
-import com.ctre.phoenix.led.LarsonAnimation;
-import com.ctre.phoenix.led.StrobeAnimation;
-import com.ctre.phoenix.led.RainbowAnimation;
+import com.ctre.phoenix6.configs.CANdleConfiguration;
+import com.ctre.phoenix6.controls.EmptyAnimation;
+import com.ctre.phoenix6.controls.LarsonAnimation;
+import com.ctre.phoenix6.controls.RainbowAnimation;
+import com.ctre.phoenix6.controls.SolidColor;
+import com.ctre.phoenix6.controls.StrobeAnimation;
+import com.ctre.phoenix6.hardware.CANdle;
+import com.ctre.phoenix6.signals.LarsonBounceValue;
+import com.ctre.phoenix6.signals.RGBWColor;
+import com.ctre.phoenix6.signals.StripTypeValue;
 
 import frc.robot.Constants;
 
 /**
- * CANdle implementation of the LED IO interface using Phoenix 5 LED API.
+ * CANdle implementation of the LED IO interface using Phoenix 6 LED API.
  * Drives a WS2812B strip through the CTRE CANdle controller.
  * Animations are sent once and run on the CANdle hardware until replaced.
- *
- * <p>Note: When CTRE releases Phoenix 6 CANdle support, migrate the imports to
- * {@code com.ctre.phoenix6.hardware.CANdle} and update the configuration calls.
  */
 public class LEDsIOCANdle implements LEDsIO {
-    private static final int CANDLE_ID = 0; // TODO: set to real CAN ID
+    private static final int CANDLE_ONBOARD_LED_COUNT = 8;
+
     private final CANdle candle;
-    private final int ledCount;
+    private final int startIndex;
+    private final int endIndex;
 
     /** Track what we last commanded so we don't re-send identical requests every loop. */
     private String lastCommandKey = "";
 
     public LEDsIOCANdle() {
-        candle = new CANdle(CANDLE_ID);
-        ledCount = Constants.LEDs.LED_COUNT;
+        candle = new CANdle(Constants.LEDs.CANDLE_ID);
+
+        startIndex = CANDLE_ONBOARD_LED_COUNT;
+        endIndex = CANDLE_ONBOARD_LED_COUNT + Constants.LEDs.LED_COUNT - 1;
 
         CANdleConfiguration config = new CANdleConfiguration();
-        config.stripType = LEDStripType.GRB;
-        config.brightnessScalar = 0.8;
-        candle.configAllSettings(config);
+        config.LED.StripType = StripTypeValue.GRB;
+        config.LED.BrightnessScalar = 0.8;
+        candle.getConfigurator().apply(config);
     }
 
     @Override
@@ -40,8 +45,9 @@ public class LEDsIOCANdle implements LEDsIO {
         String key = "solid:" + r + "," + g + "," + b;
         if (key.equals(lastCommandKey)) return;
         lastCommandKey = key;
-        candle.clearAnimation(0);
-        candle.setLEDs(r, g, b, 0, 0, ledCount);
+        candle.setControl(
+                new SolidColor(startIndex, endIndex)
+                        .withColor(new RGBWColor(r, g, b)));
     }
 
     @Override
@@ -49,9 +55,13 @@ public class LEDsIOCANdle implements LEDsIO {
         String key = "larson:" + r + "," + g + "," + b + "," + speed;
         if (key.equals(lastCommandKey)) return;
         lastCommandKey = key;
-        candle.animate(
-                new LarsonAnimation(r, g, b, 0, speed, ledCount, LarsonAnimation.BounceMode.Front, 7),
-                0);
+        candle.setControl(
+                new LarsonAnimation(startIndex, endIndex)
+                        .withColor(new RGBWColor(r, g, b))
+                        .withFrameRate(speed * 100.0)
+                        .withSize(7)
+                        .withBounceMode(LarsonBounceValue.Front)
+                        .withSlot(0));
     }
 
     @Override
@@ -59,7 +69,11 @@ public class LEDsIOCANdle implements LEDsIO {
         String key = "strobe:" + r + "," + g + "," + b + "," + speed;
         if (key.equals(lastCommandKey)) return;
         lastCommandKey = key;
-        candle.animate(new StrobeAnimation(r, g, b, 0, speed, ledCount), 0);
+        candle.setControl(
+                new StrobeAnimation(startIndex, endIndex)
+                        .withColor(new RGBWColor(r, g, b))
+                        .withFrameRate(1.0 / speed)
+                        .withSlot(0));
     }
 
     @Override
@@ -67,7 +81,11 @@ public class LEDsIOCANdle implements LEDsIO {
         String key = "rainbow:" + speed;
         if (key.equals(lastCommandKey)) return;
         lastCommandKey = key;
-        candle.animate(new RainbowAnimation(1.0, speed, ledCount), 0);
+        candle.setControl(
+                new RainbowAnimation(startIndex, endIndex)
+                        .withBrightness(1.0)
+                        .withFrameRate(speed * 100.0)
+                        .withSlot(0));
     }
 
     @Override
@@ -75,7 +93,9 @@ public class LEDsIOCANdle implements LEDsIO {
         String key = "clear";
         if (key.equals(lastCommandKey)) return;
         lastCommandKey = key;
-        candle.clearAnimation(0);
-        candle.setLEDs(0, 0, 0, 0, 0, ledCount);
+        candle.setControl(new EmptyAnimation(0));
+        candle.setControl(
+                new SolidColor(startIndex, endIndex)
+                        .withColor(new RGBWColor(0, 0, 0)));
     }
 }
