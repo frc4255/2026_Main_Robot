@@ -35,6 +35,10 @@ public class RobotState {
             double desiredVelocityRadPerSec) {}
 
     private static final double TURRET_MARGIN_RAD = Units.degreesToRadians(2.0);
+    /** Start wrapping when the goal is this close to a soft limit and still moving toward it. */
+    private static final double WRAP_ANTICIPATION_RAD = Units.degreesToRadians(30.0);
+    /** Minimum robot angular rate (rad/s) to consider the goal as "moving toward a limit". */
+    private static final double WRAP_OMEGA_THRESHOLD = 0.1;
     private static final double TWO_PI = 2.0 * Math.PI;
 
     private final ShotModel shotModel = new ShotModel(Constants.ShotParameters.SHOT_LOOKUP);
@@ -249,6 +253,39 @@ public class RobotState {
             }
         }
 
+        // Anticipatory wrap: if the goal is near a soft limit and the robot's rotation
+        // will push it past the limit soon, preemptively switch to the candidate on the
+        // other side. This starts the ~360° slew early so the turret arrives on the other
+        // side sooner, reducing the time the turret is off-target.
+        //
+        // Only trigger when the turret is near its current goal (not mid-wrap already).
+        boolean preemptiveWrap = false;
+        boolean turretNearGoal = Math.abs(bestCandidate - turretCurrentRad) < WRAP_ANTICIPATION_RAD;
+        if (foundInRange && turretNearGoal) {
+            // Robot rotating CCW (+ω) makes the robot-relative goal decrease (move toward min).
+            // Robot rotating CW (−ω) makes the robot-relative goal increase (move toward max).
+            double distToMin = bestCandidate - min;
+            double distToMax = max - bestCandidate;
+            boolean approachingMin = robotAngularRateRadPerSec > WRAP_OMEGA_THRESHOLD
+                    && distToMin < WRAP_ANTICIPATION_RAD && distToMin > 0;
+            boolean approachingMax = robotAngularRateRadPerSec < -WRAP_OMEGA_THRESHOLD
+                    && distToMax < WRAP_ANTICIPATION_RAD && distToMax > 0;
+
+            if (approachingMin || approachingMax) {
+                // Find the best alternative in-range candidate (different k)
+                for (int k = -3; k <= 3; k++) {
+                    if (k == selectedK) continue;
+                    double candidate = robotRelativeWrapped + k * TWO_PI;
+                    if (candidate >= min && candidate <= max) {
+                        bestCandidate = candidate;
+                        selectedK = k;
+                        preemptiveWrap = true;
+                        break; // there's at most one other in-range candidate
+                    }
+                }
+            }
+        }
+
         lastTurretWrapK = selectedK;
 
         double bestRobot = MathUtil.clamp(bestCandidate, min, max);
@@ -275,6 +312,7 @@ public class RobotState {
         Logger.recordOutput("Turret/UnwrappedCandidateRad", bestCandidate);
         Logger.recordOutput("Turret/ClampedGoalRad", bestRobot);
         Logger.recordOutput("Turret/SelectedWrapK", selectedK);
+        Logger.recordOutput("Turret/PreemptiveWrap", preemptiveWrap);
         Logger.recordOutput("Turret/DesiredFieldVelRadPerSec", desiredFieldVel);
         Logger.recordOutput("Turret/RobotOmegaRadPerSec", robotAngularRateRadPerSec);
         Logger.recordOutput("Turret/CompensatedVelRadPerSec", compensatedVel);
