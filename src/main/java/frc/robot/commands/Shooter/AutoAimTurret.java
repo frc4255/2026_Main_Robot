@@ -8,6 +8,7 @@ import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.Command;
 import frc.robot.RobotState;
 import frc.robot.subsystems.Shooter.Turret.Turret;
+import frc.robot.tuning.TuningManager;
 
 /** Default command to keep the turret pointed at the active target with velocity lead. */
 public class AutoAimTurret extends Command {
@@ -33,6 +34,9 @@ public class AutoAimTurret extends Command {
 
     @Override
     public void execute() {
+        // Don't fight tuning mode — Turret.periodic() handles the goal when tuning is active.
+        if (TuningManager.isTuningMode()) return;
+
         double now = Timer.getFPGATimestamp();
         double dt = now - lastTimestamp;
         if (dt <= 0.0 || dt > 0.25) {

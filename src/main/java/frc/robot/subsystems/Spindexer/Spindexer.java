@@ -161,7 +161,7 @@ public class Spindexer extends SubsystemBase {
         // Tuning mode: dashboard velocity overrides supervisor
         if (TuningManager.isTuningMode()) {
             double testRPS = TuningManager.SPINDEXER_TEST_VEL_RPS.get();
-            if (!Double.isNaN(testRPS)) {
+            if (Math.abs(testRPS) < 999.0) {
                 setSpindexerVelocityRotPerSec(testRPS);
             }
             Logger.recordOutput("Spindexer/TuningMode", true);

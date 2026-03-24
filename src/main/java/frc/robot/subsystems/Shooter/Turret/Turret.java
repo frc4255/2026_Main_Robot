@@ -27,6 +27,8 @@ public class Turret extends SubsystemBase {
 
     private double goalAngleRad = 0.0;
     private boolean goalInitialized = false;
+    /** True after the first updateInputs() call — prevents acting on stale default values. */
+    private boolean inputsPopulated = false;
 
     // ── Hybrid profiled controller ──────────────────────────────────────────
     private enum ControlMode { TRACKING, PROFILING }
@@ -69,11 +71,13 @@ public class Turret extends SubsystemBase {
     }
 
     public void setGoalRadians(double angleRad) {
+        if (!inputsPopulated) return; // Defer until we have real sensor data
         setGoalInternal(angleRad, 0.0, inputs.positionRad);
     }
 
     /** Position goal with explicit velocity feedforward (rad/s). */
     public void setGoalRadians(double angleRad, double velocityFeedforwardRadPerSec) {
+        if (!inputsPopulated) return; // Defer until we have real sensor data
         setGoalInternal(angleRad, velocityFeedforwardRadPerSec, goalAngleRad);
     }
 
@@ -190,13 +194,13 @@ public class Turret extends SubsystemBase {
             double fieldDeg = TuningManager.TURRET_TEST_FIELD_ANGLE_DEG.get();
             double robotDeg = TuningManager.TURRET_TEST_ANGLE_DEG.get();
 
-            if (!Double.isNaN(fieldDeg)) {
+            if (isValidTestAngle(fieldDeg)) {
                 // Convert field-relative goal to robot-relative using current heading.
                 Rotation2d robotHeading = poseSupplier.get().getRotation();
                 Rotation2d robotRelative = Rotation2d.fromDegrees(fieldDeg).relativeTo(robotHeading);
                 setGoalRadians(robotRelative.getRadians());
                 Logger.recordOutput("Turret/TuningAngleSource", "FIELD");
-            } else if (!Double.isNaN(robotDeg)) {
+            } else if (isValidTestAngle(robotDeg)) {
                 setGoalDegrees(robotDeg);
                 Logger.recordOutput("Turret/TuningAngleSource", "ROBOT");
             } else {
@@ -214,6 +218,12 @@ public class Turret extends SubsystemBase {
     private void updateInputs() {
         io.updateInputs(inputs);
         Logger.processInputs("Turret", inputs);
+        inputsPopulated = true;
+    }
+
+    /** Returns true if a dashboard test angle is within a valid range (not the 9999 sentinel). */
+    private static boolean isValidTestAngle(double deg) {
+        return Math.abs(deg) <= 360.0;
     }
 
     private void runController() {

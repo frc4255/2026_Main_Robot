@@ -47,8 +47,8 @@ public class TurretIOReal implements TurretIO {
         turretMotor.getConfigurator().apply(config);
 
         turretMotor.setNeutralMode(NeutralModeValue.Coast);
-        // Zero the encoder at startup. The turret must be at its mechanical zero position
-        // (forward-facing) when the robot is powered on — see class Javadoc.
+        // Zero the encoder at startup. The turret must be at its backward-facing rest
+        // position when the robot is powered on — see class Javadoc.
         turretMotor.setPosition(0.0);
     }
 

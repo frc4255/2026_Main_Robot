@@ -140,7 +140,7 @@ public class VariableHood extends SubsystemBase {
         // Tuning mode: dashboard rotations override supervisor
         if (TuningManager.isTuningMode()) {
             double testRotations = TuningManager.HOOD_TEST_ANGLE_ROTATIONS.get();
-            if (!Double.isNaN(testRotations)) {
+            if (Math.abs(testRotations) < 999.0) {
                 angleRequestRad = rotationsToRadians(testRotations);
             }
             Logger.recordOutput("VariableHood/TuningMode", true);

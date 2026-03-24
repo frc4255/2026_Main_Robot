@@ -185,7 +185,7 @@ public class Intake extends SubsystemBase {
         // Tuning mode: dashboard position overrides supervisor
         if (TuningManager.isTuningMode()) {
             double testPos = TuningManager.INTAKE_TEST_POSITION_METERS.get();
-            if (!Double.isNaN(testPos)) {
+            if (Math.abs(testPos) < 999.0) {
                 setExtensionGoal(testPos);
             }
             Logger.recordOutput("Intake/TuningMode", true);

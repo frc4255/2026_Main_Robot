@@ -79,17 +79,19 @@ public final class TuningManager {
                     ShooterConstants.Turret.TURRET_FEEDFORWARD_kA,
                     SimConstants.Tuning.Turret.TURRET_FEEDFORWARD_kA));
     /**
-     * Manually command a robot-relative turret angle for testing (NaN = don't override).
+     * Manually command a robot-relative turret angle for testing (9999 = disabled).
      * 0° = forward, positive = CCW. Takes lower priority than TestFieldAngleDeg.
+     * Valid range: [-360, 360]. Values outside this range are treated as "disabled."
      */
     public static final TunableNumber TURRET_TEST_ANGLE_DEG =
-            new TunableNumber("Turret/TestRobotAngleDeg", Double.NaN);
+            new TunableNumber("Turret/TestRobotAngleDeg", 9999.0);
     /**
-     * Manually command a field-relative turret angle for testing (NaN = don't override).
+     * Manually command a field-relative turret angle for testing (9999 = disabled).
      * 0° = field +X direction. Takes priority over TestRobotAngleDeg when both are set.
+     * Valid range: [-360, 360]. Values outside this range are treated as "disabled."
      */
     public static final TunableNumber TURRET_TEST_FIELD_ANGLE_DEG =
-            new TunableNumber("Turret/TestFieldAngleDeg", Double.NaN);
+            new TunableNumber("Turret/TestFieldAngleDeg", 9999.0);
     /**
      * Target override for tuning mode. Only active when {@link #isTuningMode()} is true.
      * <ul>
@@ -117,9 +119,9 @@ public final class TuningManager {
             new TunableNumber("Hood/kV", realOrSim(
                     ShooterConstants.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kV,
                     SimConstants.Tuning.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kV));
-    /** Manually command a hood goal in rotations for testing (NaN = use supervisor). */
+    /** Manually command a hood goal in rotations for testing (9999 = disabled). */
     public static final TunableNumber HOOD_TEST_ANGLE_ROTATIONS =
-            new TunableNumber("Hood/TestAngleRotations", Double.NaN);
+            new TunableNumber("Hood/TestAngleRotations", 9999.0);
 
     // ────────────────────────── INTAKE ──────────────────────────
     public static final TunableNumber INTAKE_EXT_kP =
@@ -148,9 +150,9 @@ public final class TuningManager {
                     Constants.Intake.POSITION_TOLERANCE_METERS);
     public static final TunableNumber INTAKE_ROLLER_VOLTAGE =
             new TunableNumber("Intake/RollerVoltage", Constants.Intake.ROLLER_VOLTAGE);
-    /** Manually command an intake position for testing (NaN = use supervisor). */
+    /** Manually command an intake position for testing (9999 = disabled). */
     public static final TunableNumber INTAKE_TEST_POSITION_METERS =
-            new TunableNumber("Intake/TestPositionMeters", Double.NaN);
+            new TunableNumber("Intake/TestPositionMeters", 9999.0);
 
     // ────────────────────────── SPINDEXER ──────────────────────────
     public static final TunableNumber SPINDEXER_kP =
@@ -165,9 +167,9 @@ public final class TuningManager {
             new TunableNumber("Spindexer/kV", Constants.Spindexer.SPINDEXER_kV);
     public static final TunableNumber SPINDEXER_ROLLER_SPEED =
             new TunableNumber("Spindexer/RollerSpeed", Constants.Spindexer.ROLLER_SPEED);
-    /** Manually command a spindexer velocity for testing (NaN = use supervisor). */
+    /** Manually command a spindexer velocity for testing (9999 = disabled). */
     public static final TunableNumber SPINDEXER_TEST_VEL_RPS =
-            new TunableNumber("Spindexer/TestVelocityRPS", Double.NaN);
+            new TunableNumber("Spindexer/TestVelocityRPS", 9999.0);
 
     // ────────────────────────── SWERVE DRIVE ──────────────────────────
     public static final TunableNumber SWERVE_DRIVE_kP =
