@@ -314,7 +314,7 @@ public final class Constants {
     }
 
     public static final class FieldZones {
-        public static final double NEUTRAL_ZONE_MAX_X_METERS = Units.inchesToMeters(325.0);
+        public static final double NEUTRAL_ZONE_MAX_X_METERS = 5;
         public static final Translation2d DEFAULT_HUB_TARGET = FieldLayout.Hub.HUB_CENTER.getTranslation();
 
         /** Shuttle landing spots on the blue alliance wall (x=0).
@@ -334,8 +334,8 @@ public final class Constants {
 
         /** Trench run X-coordinate boundaries (robot-relative to blue alliance).
          *  When the robot is within this zone, the intake must be stowed to avoid shearing. */
-        public static final double TRENCH_MIN_X_METERS = Units.inchesToMeters(196.0); // TODO: tune to field
-        public static final double TRENCH_MAX_X_METERS = Units.inchesToMeters(302.0); // TODO: tune to field
+        public static final double TRENCH_MIN_X_METERS = 4;
+        public static final double TRENCH_MAX_X_METERS = 5; 
     }
 
     public static final class ShotParameters {
