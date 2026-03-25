@@ -52,6 +52,13 @@ public final class TuningManager {
     /** Manually command a flywheel RPM for testing (0 = use supervisor). */
     public static final TunableNumber FLYWHEEL_TEST_RPM =
             new TunableNumber("Flywheel/TestRPM", 0);
+    /**
+     * When active (>0.5) in tuning mode, the flywheel uses the ShotModel-calculated RPM
+     * instead of FLYWHEEL_TEST_RPM. This lets you sweep hood angle while the physics model
+     * drives the flywheel automatically.
+     */
+    public static final TunableNumber FLYWHEEL_USE_SHOT_MODEL =
+            new TunableNumber("Flywheel/UseShotModel", 0.0);
 
     // ────────────────────────── TURRET ──────────────────────────
     public static final TunableNumber TURRET_kP =
@@ -127,9 +134,12 @@ public final class TuningManager {
             new TunableNumber("Hood/kV", realOrSim(
                     ShooterConstants.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kV,
                     SimConstants.Tuning.VariableHood.VARIABLE_HOOD_FEEDFORWARD_kV));
-    /** Manually command a hood goal in rotations for testing (9999 = disabled). */
-    public static final TunableNumber HOOD_TEST_ANGLE_ROTATIONS =
-            new TunableNumber("Hood/TestAngleRotations", 9999.0);
+    /**
+     * Manually command a hood angle in degrees for testing (9999 = disabled).
+     * Units match the interpolation table (SHOT_LOOKUP) and ShotModel output.
+     */
+    public static final TunableNumber HOOD_TEST_ANGLE_DEG =
+            new TunableNumber("Hood/TestAngleDeg", 9999.0);
 
     // ────────────────────────── INTAKE ──────────────────────────
     public static final TunableNumber INTAKE_EXT_kP =

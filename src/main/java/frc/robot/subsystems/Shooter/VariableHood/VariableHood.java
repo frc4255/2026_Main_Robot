@@ -31,6 +31,7 @@ public class VariableHood extends SubsystemBase {
     private final PIDController pid;
 
     private double angleRequestRad = 0.0;
+    private double shotModelHoodDeg = Double.NaN;
     private boolean isZeroed = false;
 
     public VariableHood() {
@@ -54,6 +55,11 @@ public class VariableHood extends SubsystemBase {
 
     public void setAngleRadians(double angleRad) {
         angleRequestRad = angleRad;
+    }
+
+    /** Called by RobotState each cycle to provide the ShotModel's calculated hood angle for delta logging. */
+    public void setShotModelHoodDeg(double deg) {
+        shotModelHoodDeg = deg;
     }
 
     public void goToStowed() {
@@ -137,13 +143,20 @@ public class VariableHood extends SubsystemBase {
             return;
         }
 
-        // Tuning mode: dashboard rotations override supervisor
+        // Tuning mode: dashboard degrees override supervisor
         if (TuningManager.isTuningMode()) {
-            double testRotations = TuningManager.HOOD_TEST_ANGLE_ROTATIONS.get();
-            if (Math.abs(testRotations) < 999.0) {
-                angleRequestRad = rotationsToRadians(testRotations);
+            double testDeg = TuningManager.HOOD_TEST_ANGLE_DEG.get();
+            if (Math.abs(testDeg) < 999.0) {
+                angleRequestRad = Math.toRadians(testDeg);
             }
             Logger.recordOutput("VariableHood/TuningMode", true);
+            Logger.recordOutput("VariableHood/OverrideDeg", testDeg);
+            if (!Double.isNaN(shotModelHoodDeg)) {
+                Logger.recordOutput("VariableHood/ShotModelDeg", shotModelHoodDeg);
+                if (Math.abs(testDeg) < 999.0) {
+                    Logger.recordOutput("VariableHood/DeltaDeg", testDeg - shotModelHoodDeg);
+                }
+            }
         } else {
             Logger.recordOutput("VariableHood/TuningMode", false);
         }

@@ -130,20 +130,28 @@ public class Flywheel extends SubsystemBase{
             return;
         }
 
-        // Tuning mode: dashboard RPM overrides supervisor
+        // Tuning mode: dashboard RPM overrides supervisor (unless UseShotModel is active)
         if (TuningManager.isTuningMode()) {
-            double testRPM = TuningManager.FLYWHEEL_TEST_RPM.get();
-            if (testRPM > 0) {
-                activated = true;
-                setFlywheelSpeed(rpmToRadPerSec(testRPM));
-            } else {
-                io.stop();
-            }
+            boolean useShotModel = TuningManager.FLYWHEEL_USE_SHOT_MODEL.get() > 0.5;
             Logger.recordOutput("Flywheel/TuningMode", true);
-            Logger.recordOutput("Flywheel/TestRPM", testRPM);
-            // BUG FIX: log in tuning mode too — this is when you most need the data
-            logFlywheelState(rpmToRadPerSec(testRPM));
-            return;
+            Logger.recordOutput("Flywheel/UseShotModel", useShotModel);
+
+            if (useShotModel) {
+                // Fall through to normal supervisor control so the ShotModel-calculated RPM
+                // drives the flywheel while the operator sweeps hood angle.
+                activated = true;
+            } else {
+                double testRPM = TuningManager.FLYWHEEL_TEST_RPM.get();
+                Logger.recordOutput("Flywheel/TestRPM", testRPM);
+                if (testRPM > 0) {
+                    activated = true;
+                    setFlywheelSpeed(rpmToRadPerSec(testRPM));
+                } else {
+                    io.stop();
+                }
+                logFlywheelState(rpmToRadPerSec(testRPM));
+                return;
+            }
         }
         Logger.recordOutput("Flywheel/TuningMode", false);
 

@@ -81,6 +81,13 @@ public class Supervisor extends SubsystemBase {
         if (TuningManager.isTuningMode()) {
             currentMode = Mode.DONOTHING;
             robotState.setSupervisorMode(currentMode);
+            // Provide ShotModel's calculated hood angle for delta logging in VariableHood
+            hood.setShotModelHoodDeg(robotState.getHoodAngleDeg());
+            // When UseShotModel is active, feed the ShotModel RPM to the flywheel
+            // so it spins at the physics-calculated speed while the operator sweeps hood angle.
+            if (TuningManager.FLYWHEEL_USE_SHOT_MODEL.get() > 0.5) {
+                flywheel.speedRequest(robotState.getShooterRPM());
+            }
             Logger.recordOutput("Supervisor/Mode", "TUNING");
             return;
         }

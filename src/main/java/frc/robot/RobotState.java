@@ -12,6 +12,7 @@ import edu.wpi.first.math.util.Units;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj.Timer;
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import frc.robot.subsystems.Shooter.ShooterConstants;
 import frc.robot.tuning.TuningManager;
 import frc.robot.Supervisor.Mode;
@@ -93,6 +94,7 @@ public class RobotState {
         Logger.recordOutput("ShotModel/FlywheelRPM", shot.flywheelRpm());
         Logger.recordOutput("ShotModel/RangeMeters", shot.rangeMeters());
         Logger.recordOutput("Turret/ActiveAimPose", new Pose2d(activeTarget, shot.turretYaw()));
+        SmartDashboard.putNumber("Tuning/ShotRangeMeters", shot.rangeMeters());
 
         // Ghost line visualization: target vector and turret setpoint vector in field frame
         double ghostLength = 2.0; // meters
