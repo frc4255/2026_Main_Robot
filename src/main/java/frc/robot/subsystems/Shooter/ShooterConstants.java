@@ -49,14 +49,14 @@ public class ShooterConstants {
         public static final double MAX_ANGLE_RAD = Math.toRadians(10.0);
 
         // Profiled PID gains and motion constraints (radians). TODO: tune on robot.
-        public static final double TURRET_kP = 5.5;
+        public static final double TURRET_kP = 8;
         public static final double TURRET_kI = 0.0;
-        public static final double TURRET_kD = 0.5;
-        public static final double TURRET_MAX_VELOCITY_RAD_PER_SEC = Math.toRadians(360.0);
-        public static final double TURRET_MAX_ACCELERATION_RAD_PER_SEC_SQ = Math.toRadians(360.0);
+        public static final double TURRET_kD = 0.15;
+        public static final double TURRET_MAX_VELOCITY_RAD_PER_SEC = 12.566;
+        public static final double TURRET_MAX_ACCELERATION_RAD_PER_SEC_SQ = 18.849;
         public static final double TURRET_POSITION_TOLERANCE_RAD = Math.toRadians(1.0);
 
-        public static final double TURRET_FEEDFORWARD_kV = 0.0; //TODO tune this
+        public static final double TURRET_FEEDFORWARD_kV = 0.6; //TODO tune this
         public static final double TURRET_FEEDFORWARD_kS = 0.0; //TODO tune this
         public static final double TURRET_FEEDFORWARD_kA = 0.0; //TODO tune this
 
