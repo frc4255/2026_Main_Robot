@@ -41,17 +41,6 @@ public class ShotModel {
         }
     }
 
-    /**
-     * Rebuild both tables from tunable values. Called when dashboard values change.
-     * TreeMap.put overwrites existing keys, so this safely updates in place.
-     */
-    public void rebuildTables(double[] distances, double[] hoodDegrees, double[] rpms) {
-        for (int i = 0; i < distances.length; i++) {
-            hoodTable.put(distances[i], hoodDegrees[i]);
-            rpmTable.put(distances[i], rpms[i]);
-        }
-    }
-
     /** Number of lead-compensation iterations. Two passes converge well for FRC speeds. */
     private static final int LEAD_ITERATIONS = 2;
 

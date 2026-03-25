@@ -79,8 +79,6 @@ public class RobotState {
         latestPose = pose;
         fieldRelativeVelocity = chassisSpeeds;
 
-        // Rebuild shot tables from dashboard tunables if any value changed
-        TuningManager.updateShotTables(shotModel);
 
         double now = Timer.getFPGATimestamp();
         history.addLast(new TimedState(now, pose, chassisSpeeds));
