@@ -108,6 +108,11 @@ public final class Constants {
         public static final double maxAngularVelocity = 11.5;
         /** Driver translation frame offset in degrees. Zero keeps joystick-forward aligned with robot-forward. */
         public static final double driverForwardOffsetDeg = 0.0;
+        /**
+         * When true, field-relative drive commands are rotated 180 degrees on Red alliance.
+         * Keep this false if you want joystick inversion to be controlled only in RobotContainer.
+         */
+        public static final boolean flipFieldFrameForRedAlliance = true;
 
         /* Neutral Modes */
         public static final NeutralModeValue angleNeutralMode = NeutralModeValue.Coast;
@@ -209,7 +214,7 @@ public final class Constants {
         /** Intake stowed rack position in meters. */
         public static final double STOW_POSITION_METERS = 0.0; // TODO tune
         /** Intake deployed rack position in meters. */
-        public static final double DEPLOY_POSITION_METERS = Units.inchesToMeters(18); // TODO tune
+        public static final double DEPLOY_POSITION_METERS = 0.24; // TODO tune
         /** Pinion pitch diameter used to convert motor rotations into rack travel. */
         public static final double PINION_PITCH_DIAMETER_METERS = Units.inchesToMeters(1.0); // TODO tune
         /** Pinion rotations produced by one motor rotation. */
@@ -217,19 +222,19 @@ public final class Constants {
         /** Linear rack travel for one motor rotation. */
         public static final double RACK_METERS_PER_MOTOR_ROTATION =
                 (Math.PI * PINION_PITCH_DIAMETER_METERS) * PINION_ROTATIONS_PER_MOTOR_ROTATION;
-        public static final double EXTENSION_kP = 0;
+        public static final double EXTENSION_kP = 11;
         public static final double EXTENSION_kI = 0;
-        public static final double EXTENSION_kD = 0.0; // TODO tune
+        public static final double EXTENSION_kD = 0; // TODO tune
         /** Extension feedforward gains use motor rotations/sec units (not meters/sec). */
         public static final double EXTENSION_kS = 0; //TODO TUNE
-        public static final double EXTENSION_kV = 0; 
+        public static final double EXTENSION_kV = 0.3; 
         public static final double EXTENSION_kA = 0.0;
         /** Open-loop intake roller voltage command (volts). */
         public static final double ROLLER_VOLTAGE = 6.0; // TODO tune
         /** Talon voltage ramp period (seconds) for intake extension motor commands. */
-        public static final double EXTENSION_VOLTAGE_RAMP_SECONDS = 0.2; // TODO tune
-        public static final double EXTENSION_MAX_VELOCITY_METERS_PER_SEC = 2 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
-        public static final double EXTENSION_MAX_ACCELERATION_METERS_PER_SEC_SQ = 1 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
+        public static final double EXTENSION_VOLTAGE_RAMP_SECONDS = 0.0; // TODO tune
+        public static final double EXTENSION_MAX_VELOCITY_METERS_PER_SEC = 0.8; //TODO TUNE
+        public static final double EXTENSION_MAX_ACCELERATION_METERS_PER_SEC_SQ = 1; //TODO TUNE
         public static final double POSITION_TOLERANCE_METERS = .01 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
         public static final double AGITATE_AMPLITUDE_METERS = 0.5 * RACK_METERS_PER_MOTOR_ROTATION;
         public static final double AGITATE_PERIOD_SEC = 0.75;

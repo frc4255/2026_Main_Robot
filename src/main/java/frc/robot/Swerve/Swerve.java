@@ -62,10 +62,12 @@ public class Swerve extends SubsystemBase {
     }
 
     public void drive(Translation2d translation, double rotation, boolean fieldRelative, boolean isOpenLoop) {
-        Rotation2d inverse =
-                DriverStation.getAlliance().isPresent() && DriverStation.getAlliance().get() == Alliance.Red
-                        ? new Rotation2d(Math.PI)
-                        : new Rotation2d();
+        Rotation2d headingForFieldRelative = getHeading();
+        if (Constants.Swerve.flipFieldFrameForRedAlliance
+                && DriverStation.getAlliance().isPresent()
+                && DriverStation.getAlliance().get() == Alliance.Red) {
+            headingForFieldRelative = headingForFieldRelative.rotateBy(new Rotation2d(Math.PI));
+        }
         SwerveModuleState[] swerveModuleStates =
             Constants.Swerve.swerveKinematics.toSwerveModuleStates(
                 fieldRelative
@@ -73,7 +75,7 @@ public class Swerve extends SubsystemBase {
                             translation.getX(),
                             translation.getY(),
                             rotation,
-                            getHeading().rotateBy(inverse))
+                            headingForFieldRelative)
                     : new ChassisSpeeds(
                             translation.getX(),
                             translation.getY(),

@@ -132,8 +132,8 @@ public class RobotContainer {
         s_Swerve.setDefaultCommand(
             new TeleopSwerve(
                 s_Swerve, 
-                () -> getLeftY(),
-                () -> getLeftX(), 
+                () -> -getLeftY(),
+                () -> -getLeftX(),
                 () -> -getRightX(), 
                 () -> robotCentric.getAsBoolean()
             )
