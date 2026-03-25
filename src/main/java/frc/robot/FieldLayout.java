@@ -58,7 +58,7 @@ public class FieldLayout<T>{
     }
 
     public static final class Trench{
-        public static final double TRENCH_CLEARANCE_HEIGHT = Units.inchesToMeters(40.25);
+        public static final double TRENCH_CLEARANCE_HEIGHT = Units.inchesToMeters(20.25);
         public static final double TRENCH_DEPTH = Units.inchesToMeters(47);
         public static final double TRENCH_WIDTH = Units.inchesToMeters(65.65);
         public static final double TRENCH_CENTER = Units.inchesToMeters(182.11);

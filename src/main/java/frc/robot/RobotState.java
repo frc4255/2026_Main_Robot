@@ -60,6 +60,8 @@ public class RobotState {
     private ShuttleOverride shuttleOverride = ShuttleOverride.AUTO;
     private Translation2d activeTarget = Constants.FieldZones.DEFAULT_HUB_TARGET;
     private Mode supervisorMode = Mode.DONOTHING;
+    private boolean shuttleActive = false;
+    private boolean shuttleBlocked = false;
 
     private static class TimedState {
         final double timestamp;
@@ -78,7 +80,6 @@ public class RobotState {
     public void updateFromDrive(Pose2d pose, ChassisSpeeds chassisSpeeds) {
         latestPose = pose;
         fieldRelativeVelocity = chassisSpeeds;
-
 
         double now = Timer.getFPGATimestamp();
         history.addLast(new TimedState(now, pose, chassisSpeeds));
@@ -139,10 +140,59 @@ public class RobotState {
         return isRedAlliance() ? mirrorForRed(blueTarget) : blueTarget;
     }
 
-    /** Get the alliance-correct shuttle target. */
-    private Translation2d getAllianceShuttleTarget() {
-        Translation2d blueTarget = Constants.FieldZones.SHUTTLE_TARGET;
-        return isRedAlliance() ? mirrorForRed(blueTarget) : blueTarget;
+    /**
+     * Pick the best shuttle target, accounting for hub occlusion.
+     * Tries the default target first; if the hub blocks it, tries the alternate.
+     * Returns null if both are blocked.
+     */
+    private Translation2d pickShuttleTarget(Translation2d robotPos) {
+        Translation2d hubCenter = getAllianceHubTarget();
+        double occlusionRadius = Constants.FieldZones.HUB_OCCLUSION_RADIUS_METERS;
+
+        Translation2d primary = isRedAlliance()
+                ? mirrorForRed(Constants.FieldZones.SHUTTLE_DEFAULT)
+                : Constants.FieldZones.SHUTTLE_DEFAULT;
+        Translation2d alt = isRedAlliance()
+                ? mirrorForRed(Constants.FieldZones.SHUTTLE_ALT)
+                : Constants.FieldZones.SHUTTLE_ALT;
+
+        if (!isLineBlockedByHub(robotPos, primary, hubCenter, occlusionRadius)) {
+            return primary;
+        }
+        if (!isLineBlockedByHub(robotPos, alt, hubCenter, occlusionRadius)) {
+            return alt;
+        }
+        return null; // both blocked
+    }
+
+    /**
+     * Returns true if the line segment from {@code from} to {@code to} passes within
+     * {@code radius} of {@code hubCenter} — i.e. the hub blocks the shot.
+     *
+     * <p>The circle is the hub's cross-sectional footprint used for line-of-sight testing.
+     * The resulting blocked zone is NOT circular — for any fixed shuttle target, the set of
+     * robot positions where this returns true forms a triangular wedge behind the hub
+     * (between the hub and the target), which matches the physical shadow geometry.
+     */
+    private static boolean isLineBlockedByHub(
+            Translation2d from, Translation2d to, Translation2d hubCenter, double radius) {
+        // Vector from 'from' to 'to'
+        double dx = to.getX() - from.getX();
+        double dy = to.getY() - from.getY();
+        double segLenSq = dx * dx + dy * dy;
+        if (segLenSq < 1e-9) return false;
+
+        // Project hub center onto the line segment
+        double fx = hubCenter.getX() - from.getX();
+        double fy = hubCenter.getY() - from.getY();
+        double t = (fx * dx + fy * dy) / segLenSq;
+        t = Math.max(0, Math.min(1, t)); // clamp to segment
+
+        double closestX = from.getX() + t * dx;
+        double closestY = from.getY() + t * dy;
+        double distSq = (hubCenter.getX() - closestX) * (hubCenter.getX() - closestX)
+                + (hubCenter.getY() - closestY) * (hubCenter.getY() - closestY);
+        return distSq < radius * radius;
     }
 
     private void updateTargetForPose(Pose2d pose) {
@@ -151,10 +201,20 @@ public class RobotState {
             int override = (int) Math.round(TuningManager.TURRET_TARGET_OVERRIDE.get());
             if (override == 1) {
                 activeTarget = getAllianceHubTarget();
+                shuttleActive = false;
+                shuttleBlocked = false;
                 Logger.recordOutput("RobotState/TargetOverride", "TUNING_HUB");
                 return;
             } else if (override == 2) {
-                activeTarget = getAllianceShuttleTarget();
+                Translation2d shuttle = pickShuttleTarget(pose.getTranslation());
+                if (shuttle != null) {
+                    activeTarget = shuttle;
+                    shuttleActive = true;
+                    shuttleBlocked = false;
+                } else {
+                    shuttleActive = true;
+                    shuttleBlocked = true;
+                }
                 Logger.recordOutput("RobotState/TargetOverride", "TUNING_SHUTTLE");
                 return;
             }
@@ -162,18 +222,26 @@ public class RobotState {
 
         if (shuttleOverride == ShuttleOverride.FORCE_HUB) {
             activeTarget = getAllianceHubTarget();
+            shuttleActive = false;
+            shuttleBlocked = false;
             Logger.recordOutput("RobotState/TargetOverride", "FORCE_HUB");
             return;
         }
         if (shuttleOverride == ShuttleOverride.FORCE_SHUTTLE) {
-            activeTarget = getAllianceShuttleTarget();
+            Translation2d shuttle = pickShuttleTarget(pose.getTranslation());
+            if (shuttle != null) {
+                activeTarget = shuttle;
+                shuttleActive = true;
+                shuttleBlocked = false;
+            } else {
+                shuttleActive = true;
+                shuttleBlocked = true;
+            }
             Logger.recordOutput("RobotState/TargetOverride", "FORCE_SHUTTLE");
             return;
         }
 
         // Auto mode: use field position to decide hub vs shuttle.
-        // Blue alliance: high X = near hub → shoot at hub; low X = far from hub → shuttle.
-        // Red alliance: low X = near hub → shoot at hub; high X = far from hub → shuttle.
         double neutralZoneThreshold = Constants.FieldZones.NEUTRAL_ZONE_MAX_X_METERS;
         boolean nearHub;
         if (isRedAlliance()) {
@@ -184,10 +252,23 @@ public class RobotState {
 
         if (nearHub) {
             activeTarget = getAllianceHubTarget();
+            shuttleActive = false;
+            shuttleBlocked = false;
             Logger.recordOutput("RobotState/TargetOverride", "AUTO_HUB");
         } else {
-            activeTarget = getAllianceShuttleTarget();
-            Logger.recordOutput("RobotState/TargetOverride", "AUTO_SHUTTLE");
+            Translation2d shuttle = pickShuttleTarget(pose.getTranslation());
+            if (shuttle != null) {
+                activeTarget = shuttle;
+                shuttleActive = true;
+                shuttleBlocked = false;
+                Logger.recordOutput("RobotState/TargetOverride", "AUTO_SHUTTLE");
+            } else {
+                // Both shuttle targets blocked by hub — fall back to hub
+                activeTarget = getAllianceHubTarget();
+                shuttleActive = true;
+                shuttleBlocked = true;
+                Logger.recordOutput("RobotState/TargetOverride", "AUTO_SHUTTLE_BLOCKED");
+            }
         }
     }
 
@@ -416,11 +497,27 @@ public class RobotState {
     }
 
     public double getHoodAngleDeg() {
+        if (shuttleActive && !shuttleBlocked) {
+            return Constants.FieldZones.SHUTTLE_HOOD_DEGREES;
+        }
         return getShotSetpoint().hoodDegrees();
     }
 
     public double getShooterRPM() {
+        if (shuttleActive && !shuttleBlocked) {
+            return Constants.FieldZones.SHUTTLE_RPM;
+        }
         return getShotSetpoint().flywheelRpm();
+    }
+
+    /** True when shuttling and both targets are blocked by the hub. */
+    public boolean isShuttleBlocked() {
+        return shuttleActive && shuttleBlocked;
+    }
+
+    /** True when the robot is in shuttle mode (not aiming at hub). */
+    public boolean isShuttleActive() {
+        return shuttleActive;
     }
 
     public boolean isInScoringRange() {

@@ -192,7 +192,12 @@ public class Supervisor extends SubsystemBase {
 
     private void handleIntaking() {
         intake.extendFull();
-        intake.intakeFuel();
+        // Intake must not run rollers in the trench zone — intake stays deployed but passive.
+        if (robotState.isNearTrench()) {
+            intake.stopRoller();
+        } else {
+            intake.intakeFuel();
+        }
         spindexer.runSpindexer();
         hood.goToStowed();
 
@@ -201,22 +206,23 @@ public class Supervisor extends SubsystemBase {
     }
 
     private void handleShooting() {
+        // If shuttle mode is active but both targets are blocked by the hub, don't shoot.
+        if (robotState.isShuttleBlocked()) {
+            flywheel.stop();
+            hood.goToStowed();
+            spindexer.stopSpindexer();
+            intake.stow();
+            Logger.recordOutput("Supervisor/ReadyToShoot", false);
+            return;
+        }
+
         flywheel.shoot();
         flywheel.speedRequest(robotState.getShooterRPM());
 
-        // Trench safety: force hood down to avoid shearing on the trench overhead
-        if (robotState.isNearTrench()) {
-            hood.goToStowed();
-        } else {
-            hood.setAngleDegrees(robotState.getHoodAngleDeg());
-        }
+        // Driver requesting a shot overrides the trench hood restriction.
+        hood.setAngleDegrees(robotState.getHoodAngleDeg());
 
-        // Gate feeding until flywheel is up to speed. The flywheel pre-spins at FLYWHEEL_IDLE_RPM
-        // in handleIdle() when in scoring range, so this gate typically clears within one loop.
-        // TODO (future): monitor Spindexer/RotateCurrent for a predictive boost — a spindexer
-        // current spike precedes the flywheel speed drop by ~20ms when a ball enters the flywheel.
-        // Proactively increasing flywheel target RPM by ~200 for ~100ms on that spike would
-        // pre-compensate the velocity drop before it happens.
+        // Gate feeding until flywheel is up to speed.
         if (readyToShoot()) {
             spindexer.runSpindexer();
         } else {
@@ -224,7 +230,13 @@ public class Supervisor extends SubsystemBase {
         }
         Logger.recordOutput("Supervisor/ReadyToShoot", readyToShoot());
 
-        intake.agitate();
+        // Intake must always respect trench zone — no agitation in trench, but stay deployed.
+        if (robotState.isNearTrench()) {
+            intake.extendFull();
+            intake.stopRoller();
+        } else {
+            intake.agitate();
+        }
     }
 
     private void handleEjecting() {

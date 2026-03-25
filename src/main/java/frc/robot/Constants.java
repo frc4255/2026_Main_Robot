@@ -316,56 +316,72 @@ public final class Constants {
     public static final class FieldZones {
         public static final double NEUTRAL_ZONE_MAX_X_METERS = Units.inchesToMeters(325.0);
         public static final Translation2d DEFAULT_HUB_TARGET = FieldLayout.Hub.HUB_CENTER.getTranslation();
-        public static final Translation2d SHUTTLE_TARGET = new Translation2d(
-                FieldLayout.Hub.HUB_CENTER.getX() - Units.inchesToMeters(80.0),
-                FieldLayout.Hub.HUB_CENTER.getY());
+
+        /** Shuttle landing spots on the blue alliance wall (x=0).
+         *  SHUTTLE_DEFAULT is tried first; if the hub blocks it, SHUTTLE_ALT is used. */
+        public static final Translation2d SHUTTLE_DEFAULT = new Translation2d(0.0, 0.0);
+        public static final Translation2d SHUTTLE_ALT = new Translation2d(0.0, FieldLayout.FIELD_WIDTH);
+
+        /** Radius around hub center used for line-of-sight occlusion checks (meters).
+         *  Slightly larger than half the hub diagonal to account for ball size. */
+        public static final double HUB_OCCLUSION_RADIUS_METERS =
+                Math.hypot(FieldLayout.Hub.HUB_BODY_WIDTH, FieldLayout.Hub.HUB_BODY_DEPTH) / 2.0
+                + Units.inchesToMeters(6.0); // 6" margin for ball radius
+
+        /** Fixed shuttle shot parameters — no ShotModel lookup needed. */
+        public static final double SHUTTLE_HOOD_DEGREES = 27.0;
+        public static final double SHUTTLE_RPM = 4000.0;
 
         /** Trench run X-coordinate boundaries (robot-relative to blue alliance).
-         *  When the robot is within this zone, the variable hood must be stowed to avoid shearing. */
+         *  When the robot is within this zone, the intake must be stowed to avoid shearing. */
         public static final double TRENCH_MIN_X_METERS = Units.inchesToMeters(196.0); // TODO: tune to field
         public static final double TRENCH_MAX_X_METERS = Units.inchesToMeters(302.0); // TODO: tune to field
     }
 
     public static final class ShotParameters {
         /**
-         * Empirical shot table entry. Both hood angle and flywheel RPM are calibrated
-         * per distance — no physics model. Tune each point on the real robot by shooting
-         * at the corresponding distance and recording what works.
+         * Hood angle table entry. Only the hood angle is calibrated per distance;
+         * flywheel RPM and flight time are derived analytically from the projectile
+         * physics model using {@code HUB_HEIGHT_ABOVE_SHOOTER_METERS},
+         * {@code FLYWHEEL_WHEEL_DIAMETER_METERS}, and {@code FLYWHEEL_EFFICIENCY}.
          *
          * @param distanceMeters shooter-to-target horizontal distance
-         * @param hoodDegrees    hood angle setpoint
-         * @param flywheelRpm    flywheel RPM setpoint
+         * @param hoodDegrees    hood angle setpoint (design intent for trajectory arc)
          */
-        public record Entry(double distanceMeters, double hoodDegrees, double flywheelRpm) {}
+        public record Entry(double distanceMeters, double hoodDegrees) {}
 
-        /**
-         * Empirical calibration table. Tune each point on the real robot by shooting
-         * at that distance and recording the hood angle and RPM that land consistently.
-         */
         public static final Entry[] SHOT_LOOKUP = new Entry[] {
-                new Entry(1.94124308631,                    10.0, 2000),
-                new Entry(2 + Units.inchesToMeters(17),     18.0, 3000),
-                new Entry(3 + Units.inchesToMeters(17),     25.0, 3800),
-                new Entry(4 + Units.inchesToMeters(17),     30.0, 4500)
+                new Entry(1.94124308631, 10.0),
+                new Entry(2 + Units.inchesToMeters(17), 18.0),
+                new Entry(3 + Units.inchesToMeters(17), 25.0),
+                new Entry(4 + Units.inchesToMeters(17), 30.0)
         };
+
+        // TURRET_SETPOINT_OFFSET_DEG and TURRET_HEADING_SIGN removed — the mount offset
+        // is now handled in TurretIOReal, and the heading sign is no longer needed because
+        // all coordinate frames use WPILib's CCW-positive convention.
 
         public static final double MAX_RANGE_METERS = 5.0;
 
         /**
          * Vertical height from the shooter exit point up to the hub target opening (meters).
+         * Measure on the actual robot and field setup.
          */
-        public static final double HUB_HEIGHT_ABOVE_SHOOTER_METERS = 1.321289712;
+        public static final double HUB_HEIGHT_ABOVE_SHOOTER_METERS = 1.321289712; // TODO: measure
 
         /**
          * Outer diameter of the flywheel wheel that contacts the ball (meters).
-         * Used for RPM ↔ exit velocity conversion in velocity composition.
+         * Measure the actual compression wheel diameter.
          */
-        public static final double FLYWHEEL_WHEEL_DIAMETER_METERS = Units.inchesToMeters(4.0);
+        public static final double FLYWHEEL_WHEEL_DIAMETER_METERS = Units.inchesToMeters(4.0); // TODO: measure
 
         /**
          * Efficiency factor (0–1) for the flywheel-to-ball energy transfer.
+         * Accounts for ball compression and slip. Tune empirically: shoot at a known
+         * distance, measure where the ball lands, adjust until centered.
+         * Start at 0.80 and tune up or down.
          */
-        public static final double FLYWHEEL_EFFICIENCY = 1;
+        public static final double FLYWHEEL_EFFICIENCY = 1; // tune empirically
     }
 
     public static final class LEDs {
