@@ -323,48 +323,38 @@ public final class Constants {
 
     public static final class ShotParameters {
         /**
-         * Hood angle table entry. Only the hood angle is calibrated per distance;
-         * flywheel RPM and flight time are derived analytically from the projectile
-         * physics model using {@code HUB_HEIGHT_ABOVE_SHOOTER_METERS},
-         * {@code FLYWHEEL_WHEEL_DIAMETER_METERS}, and {@code FLYWHEEL_EFFICIENCY}.
+         * Empirical shot table entry. Both hood angle and flywheel RPM are calibrated
+         * per distance — no physics model. Tune each point on the real robot by shooting
+         * at the corresponding distance and recording what works.
          *
          * @param distanceMeters shooter-to-target horizontal distance
-         * @param hoodDegrees    hood angle setpoint (design intent for trajectory arc)
+         * @param hoodDegrees    hood angle setpoint
+         * @param flywheelRpm    flywheel RPM setpoint
          */
-        public record Entry(double distanceMeters, double hoodDegrees) {}
+        public record Entry(double distanceMeters, double hoodDegrees, double flywheelRpm) {}
 
+        /**
+         * Empirical calibration table. Seed values are placeholders — tune each point
+         * on the real robot. See TuningManager ShotTable/ entries for live adjustment.
+         */
         public static final Entry[] SHOT_LOOKUP = new Entry[] {
-                new Entry(1.5, 10.0),
-                new Entry(2.5, 18.0),
-                new Entry(3.5, 25.0),
-                new Entry(4.5, 30.0)
+                new Entry(1.0,  8.0, 2000),
+                new Entry(1.5, 10.0, 2300),
+                new Entry(2.0, 14.0, 2700),
+                new Entry(2.5, 18.0, 3000),
+                new Entry(3.0, 22.0, 3400),
+                new Entry(3.5, 25.0, 3800),
+                new Entry(4.0, 28.0, 4200),
+                new Entry(4.5, 30.0, 4500)
         };
-
-        // TURRET_SETPOINT_OFFSET_DEG and TURRET_HEADING_SIGN removed — the mount offset
-        // is now handled in TurretIOReal, and the heading sign is no longer needed because
-        // all coordinate frames use WPILib's CCW-positive convention.
 
         public static final double MAX_RANGE_METERS = 5.0;
 
         /**
-         * Vertical height from the shooter exit point up to the hub target opening (meters).
-         * Measure on the actual robot and field setup.
-         */
-        public static final double HUB_HEIGHT_ABOVE_SHOOTER_METERS = 2.0; // TODO: measure
-
-        /**
          * Outer diameter of the flywheel wheel that contacts the ball (meters).
-         * Measure the actual compression wheel diameter.
+         * Used for RPM ↔ exit velocity conversion in velocity composition.
          */
-        public static final double FLYWHEEL_WHEEL_DIAMETER_METERS = Units.inchesToMeters(4.0); // TODO: measure
-
-        /**
-         * Efficiency factor (0–1) for the flywheel-to-ball energy transfer.
-         * Accounts for ball compression and slip. Tune empirically: shoot at a known
-         * distance, measure where the ball lands, adjust until centered.
-         * Start at 0.80 and tune up or down.
-         */
-        public static final double FLYWHEEL_EFFICIENCY = 0.80; // tune empirically
+        public static final double FLYWHEEL_WHEEL_DIAMETER_METERS = Units.inchesToMeters(4.0);
     }
 
     public static final class LEDs {
