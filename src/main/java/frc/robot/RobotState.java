@@ -35,10 +35,14 @@ public class RobotState {
             double desiredVelocityRadPerSec) {}
 
     private static final double TURRET_MARGIN_RAD = Units.degreesToRadians(2.0);
-    /** Start wrapping when the goal is this close to a soft limit and still moving toward it. */
+    /** Base anticipation distance: start wrapping when this close to a soft limit. */
     private static final double WRAP_ANTICIPATION_RAD = Units.degreesToRadians(30.0);
     /** Minimum robot angular rate (rad/s) to consider the goal as "moving toward a limit". */
     private static final double WRAP_OMEGA_THRESHOLD = 0.1;
+    /** Seconds of rotation to look ahead when scaling the anticipation window. */
+    private static final double ANTICIPATION_TIME_HORIZON_SEC = 1.0;
+    /** Cap on the dynamic anticipation window to prevent premature wraps at low speeds. */
+    private static final double MAX_ANTICIPATION_RAD = Units.degreesToRadians(90.0);
     private static final double TWO_PI = 2.0 * Math.PI;
 
     private final ShotModel shotModel = new ShotModel(Constants.ShotParameters.SHOT_LOOKUP);
@@ -255,21 +259,25 @@ public class RobotState {
 
         // Anticipatory wrap: if the goal is near a soft limit and the robot's rotation
         // will push it past the limit soon, preemptively switch to the candidate on the
-        // other side. This starts the ~360° slew early so the turret arrives on the other
-        // side sooner, reducing the time the turret is off-target.
+        // other side. The anticipation window scales with rotation speed — faster rotation
+        // triggers the wrap earlier so the turret has more time to complete the slew.
         //
         // Only trigger when the turret is near its current goal (not mid-wrap already).
         boolean preemptiveWrap = false;
-        boolean turretNearGoal = Math.abs(bestCandidate - turretCurrentRad) < WRAP_ANTICIPATION_RAD;
+        double dynamicAnticipation = Math.min(
+                WRAP_ANTICIPATION_RAD
+                        + Math.abs(robotAngularRateRadPerSec) * ANTICIPATION_TIME_HORIZON_SEC,
+                MAX_ANTICIPATION_RAD);
+        boolean turretNearGoal = Math.abs(bestCandidate - turretCurrentRad) < dynamicAnticipation;
         if (foundInRange && turretNearGoal) {
             // Robot rotating CCW (+ω) makes the robot-relative goal decrease (move toward min).
             // Robot rotating CW (−ω) makes the robot-relative goal increase (move toward max).
             double distToMin = bestCandidate - min;
             double distToMax = max - bestCandidate;
             boolean approachingMin = robotAngularRateRadPerSec > WRAP_OMEGA_THRESHOLD
-                    && distToMin < WRAP_ANTICIPATION_RAD && distToMin > 0;
+                    && distToMin < dynamicAnticipation && distToMin > 0;
             boolean approachingMax = robotAngularRateRadPerSec < -WRAP_OMEGA_THRESHOLD
-                    && distToMax < WRAP_ANTICIPATION_RAD && distToMax > 0;
+                    && distToMax < dynamicAnticipation && distToMax > 0;
 
             if (approachingMin || approachingMax) {
                 // Find the best alternative in-range candidate (different k)
@@ -282,6 +290,34 @@ public class RobotState {
                         preemptiveWrap = true;
                         break; // there's at most one other in-range candidate
                     }
+                }
+            }
+        }
+
+        // Predictive wrap: if a wrap was triggered (preemptive or reactive) and the slew
+        // distance is large (>180°), predict where the goal will be when the turret arrives
+        // and aim there instead. This avoids arriving on the other side only to find the
+        // goal has shifted 100°+ during the slew.
+        double slewDistance = Math.abs(bestCandidate - turretCurrentRad);
+        boolean wrapPredicted = false;
+        if (slewDistance > Math.PI) {
+            double slewTime = estimateSlewTime(slewDistance);
+            double predictedHeadingRad = robotHeadingRad + robotAngularRateRadPerSec * slewTime;
+            Rotation2d predictedRelative = goalField.relativeTo(
+                    Rotation2d.fromRadians(predictedHeadingRad));
+            double predictedWrapped = predictedRelative.getRadians();
+
+            // Re-run k×2π search with the predicted angle, looking for a candidate
+            // on the destination side (far from current turret position).
+            for (int k = -3; k <= 3; k++) {
+                double candidate = predictedWrapped + k * TWO_PI;
+                if (candidate < min || candidate > max) continue;
+                // Accept if it's on the far side (the wrap destination)
+                if (Math.abs(candidate - turretCurrentRad) > Math.PI) {
+                    bestCandidate = candidate;
+                    selectedK = k;
+                    wrapPredicted = true;
+                    break;
                 }
             }
         }
@@ -313,6 +349,8 @@ public class RobotState {
         Logger.recordOutput("Turret/ClampedGoalRad", bestRobot);
         Logger.recordOutput("Turret/SelectedWrapK", selectedK);
         Logger.recordOutput("Turret/PreemptiveWrap", preemptiveWrap);
+        Logger.recordOutput("Turret/WrapPredicted", wrapPredicted);
+        Logger.recordOutput("Turret/DynamicAnticipationDeg", Math.toDegrees(dynamicAnticipation));
         Logger.recordOutput("Turret/DesiredFieldVelRadPerSec", desiredFieldVel);
         Logger.recordOutput("Turret/RobotOmegaRadPerSec", robotAngularRateRadPerSec);
         Logger.recordOutput("Turret/CompensatedVelRadPerSec", compensatedVel);
@@ -327,6 +365,21 @@ public class RobotState {
                 robotRelativeWrapped,
                 unwrappedField,
                 desiredFieldVel);
+    }
+
+    /**
+     * Estimate the time for a trapezoidal profile to cover the given distance.
+     * Uses the turret's configured max velocity and acceleration.
+     */
+    private static double estimateSlewTime(double distanceRad) {
+        double v = ShooterConstants.Turret.TURRET_MAX_VELOCITY_RAD_PER_SEC;
+        double a = ShooterConstants.Turret.TURRET_MAX_ACCELERATION_RAD_PER_SEC_SQ;
+        double dCruise = v * v / a; // distance at which the profile transitions from triangle to trapezoid
+        if (distanceRad > dCruise) {
+            return distanceRad / v + v / a; // trapezoidal: cruise phase + accel/decel
+        } else {
+            return 2.0 * Math.sqrt(distanceRad / a); // triangle: all accel + decel
+        }
     }
 
     public void resetTurretGoal(double turretCurrentRad, Rotation2d robotHeading) {

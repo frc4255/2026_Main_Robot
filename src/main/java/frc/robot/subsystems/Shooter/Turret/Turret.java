@@ -43,6 +43,8 @@ public class Turret extends SubsystemBase {
     private TrapezoidProfile.State profileCurrent = new TrapezoidProfile.State(0.0, 0.0);
     /** The profile endpoint committed when PROFILING began; used for deadband filtering. */
     private double committedGoalRad = 0.0;
+    /** True when the current profiled move is a wrap-around (>180°). Uses larger deadband. */
+    private boolean wrapping = false;
 
     private double lastTimestampSec = Timer.getFPGATimestamp();
 
@@ -87,7 +89,10 @@ public class Turret extends SubsystemBase {
         goalInitialized = true;
 
         if (controlMode == ControlMode.PROFILING) {
-            if (Math.abs(clamped - committedGoalRad) < ShooterConstants.Turret.PROFILE_GOAL_DEADBAND_RAD) {
+            double deadband = wrapping
+                    ? ShooterConstants.Turret.WRAP_GOAL_DEADBAND_RAD
+                    : ShooterConstants.Turret.PROFILE_GOAL_DEADBAND_RAD;
+            if (Math.abs(clamped - committedGoalRad) < deadband) {
                 // Small perturbation during profiling — ignore to avoid re-planning every loop.
                 return;
             }
@@ -103,6 +108,7 @@ public class Turret extends SubsystemBase {
             controlMode = ControlMode.PROFILING;
             profileCurrent = new TrapezoidProfile.State(inputs.positionRad, inputs.velocityRadPerSec);
             committedGoalRad = clamped;
+            wrapping = Math.abs(clamped - inputs.positionRad) > Math.PI; // > 180° = wrap
         }
 
         goalAngleRad = clamped;
@@ -269,6 +275,7 @@ public class Turret extends SubsystemBase {
                     && Math.abs(profileCurrent.velocity) < 0.05; // rad/s threshold
             if (profileDone) {
                 controlMode = ControlMode.TRACKING;
+                wrapping = false;
                 goalAngleRad = committedGoalRad;
                 controller.reset();
             }
@@ -285,6 +292,7 @@ public class Turret extends SubsystemBase {
         io.setVoltage(volts);
 
         Logger.recordOutput("Turret/ControlMode", controlMode.toString());
+        Logger.recordOutput("Turret/Wrapping", wrapping);
         Logger.recordOutput("Turret/GoalRad", goalAngleRad);
         Logger.recordOutput("Turret/CommittedGoalRad", committedGoalRad);
         Logger.recordOutput("Turret/ProfileMaxVelocityRadPerSec", profileConstraints.maxVelocity);

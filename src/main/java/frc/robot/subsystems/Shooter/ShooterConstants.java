@@ -70,6 +70,12 @@ public class ShooterConstants {
          * are ignored so that auto-aim jitter does not re-plan the profile every loop.
          */
         public static final double PROFILE_GOAL_DEADBAND_RAD = Math.toRadians(5.0);
+        /**
+         * Goal change deadband (radians) during a wrap-around (>180° profiled move).
+         * Much larger than the normal deadband to prevent oscillation from constant
+         * re-planning as the auto-aim goal shifts during the long slew.
+         */
+        public static final double WRAP_GOAL_DEADBAND_RAD = Math.toRadians(45.0);
 
         /** Talon ramp periods (seconds) to soften turret voltage/percent transients. */
         public static final double TURRET_OPEN_LOOP_RAMP_SECONDS = 0.55; //TODO tune
