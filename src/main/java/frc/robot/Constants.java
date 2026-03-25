@@ -233,8 +233,8 @@ public final class Constants {
         public static final double ROLLER_VOLTAGE = 6.0; // TODO tune
         /** Talon voltage ramp period (seconds) for intake extension motor commands. */
         public static final double EXTENSION_VOLTAGE_RAMP_SECONDS = 0.0; // TODO tune
-        public static final double EXTENSION_MAX_VELOCITY_METERS_PER_SEC = 0.8; //TODO TUNE
-        public static final double EXTENSION_MAX_ACCELERATION_METERS_PER_SEC_SQ = 1; //TODO TUNE
+        public static final double EXTENSION_MAX_VELOCITY_METERS_PER_SEC = 2; //TODO TUNE
+        public static final double EXTENSION_MAX_ACCELERATION_METERS_PER_SEC_SQ = 0.8; //TODO TUNE
         public static final double POSITION_TOLERANCE_METERS = .01 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
         public static final double AGITATE_AMPLITUDE_METERS = 0.5 * RACK_METERS_PER_MOTOR_ROTATION;
         public static final double AGITATE_PERIOD_SEC = 0.75;
@@ -339,10 +339,10 @@ public final class Constants {
         public record Entry(double distanceMeters, double hoodDegrees) {}
 
         public static final Entry[] SHOT_LOOKUP = new Entry[] {
-                new Entry(1.5, 10.0),
-                new Entry(2.5, 18.0),
-                new Entry(3.5, 25.0),
-                new Entry(4.5, 30.0)
+                new Entry(1.94124308631, 10.0),
+                new Entry(2 + Units.inchesToMeters(17), 18.0),
+                new Entry(3 + Units.inchesToMeters(17), 25.0),
+                new Entry(4 + Units.inchesToMeters(17), 30.0)
         };
 
         // TURRET_SETPOINT_OFFSET_DEG and TURRET_HEADING_SIGN removed — the mount offset
@@ -355,7 +355,7 @@ public final class Constants {
          * Vertical height from the shooter exit point up to the hub target opening (meters).
          * Measure on the actual robot and field setup.
          */
-        public static final double HUB_HEIGHT_ABOVE_SHOOTER_METERS = 2.0; // TODO: measure
+        public static final double HUB_HEIGHT_ABOVE_SHOOTER_METERS = 1.321289712; // TODO: measure
 
         /**
          * Outer diameter of the flywheel wheel that contacts the ball (meters).
@@ -369,7 +369,7 @@ public final class Constants {
          * distance, measure where the ball lands, adjust until centered.
          * Start at 0.80 and tune up or down.
          */
-        public static final double FLYWHEEL_EFFICIENCY = 0.80; // tune empirically
+        public static final double FLYWHEEL_EFFICIENCY = 1; // tune empirically
     }
 
     public static final class LEDs {
