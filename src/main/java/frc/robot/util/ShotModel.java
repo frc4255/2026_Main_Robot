@@ -87,21 +87,22 @@ public class ShotModel {
         double compensatedRange = compensatedRelative.getNorm();
         double hoodDeg = hoodTable.get(compensatedRange);
         double[] physics = computePhysics(compensatedRange, hoodDeg);
-        double v0 = physics[0];
+        double v0Field = physics[0];
         double tFinal = physics[1];
-        double flywheelRpm = computeRPM(v0);
 
-        // Adjust flywheel RPM for radial velocity (closing speed reduces needed exit velocity,
-        // opening speed increases it). Positive radialVelocity = robot moving toward target.
-        if (range > 0.1) {
-            double ux = d0.getX() / range;
-            double uy = d0.getY() / range;
-            double radialVelocity = fieldRelativeSpeeds.vxMetersPerSecond * ux
-                    + fieldRelativeSpeeds.vyMetersPerSecond * uy;
-            // Scale: 1 m/s closing ≈ 60 RPM reduction (empirical, tune with FLYWHEEL_EFFICIENCY)
-            double rpmAdjustment = -radialVelocity * 60.0;
-            flywheelRpm = Math.max(0, flywheelRpm + rpmAdjustment);
+        // Velocity composition: the ball inherits the robot's velocity when launched.
+        // The physics model computes v0Field — the field-relative exit speed needed.
+        // The flywheel only needs to provide the difference: v0Robot = v0Field - v_robot·r̂
+        // where r̂ is the unit vector along the launch direction (toward the compensated target).
+        double v0Robot = v0Field;
+        if (compensatedRange > 0.1) {
+            double launchX = compensatedRelative.getX() / compensatedRange;
+            double launchY = compensatedRelative.getY() / compensatedRange;
+            double radialRobotSpeed = fieldRelativeSpeeds.vxMetersPerSecond * launchX
+                    + fieldRelativeSpeeds.vyMetersPerSecond * launchY;
+            v0Robot = Math.max(0, v0Field - radialRobotSpeed);
         }
+        double flywheelRpm = computeRPM(v0Robot);
 
         double yawFieldRad = Math.atan2(compensatedRelative.getY(), compensatedRelative.getX());
         Rotation2d yaw = Rotation2d.fromRadians(yawFieldRad);
@@ -109,7 +110,8 @@ public class ShotModel {
         Logger.recordOutput("ShotModel/HoodDeg", hoodDeg);
         Logger.recordOutput("ShotModel/FlywheelRPM", flywheelRpm);
         Logger.recordOutput("ShotModel/FlightTimeSec", tFinal);
-        Logger.recordOutput("ShotModel/ExitVelocityMPS", v0);
+        Logger.recordOutput("ShotModel/ExitVelocityFieldMPS", v0Field);
+        Logger.recordOutput("ShotModel/ExitVelocityRobotMPS", v0Robot);
         Logger.recordOutput("ShotModel/CompensatedRangeM", compensatedRange);
 
         return new ShotSetpoint(yaw, hoodDeg, flywheelRpm, tFinal, compensatedRange);
