@@ -87,7 +87,7 @@ public class ShooterConstants {
     public class VariableHood {
         public static final int VARIABLE_HOOD_MOTOR_ID = 31; //TODO set this to real CAN ID
 
-        public static final double MAX_ROTATIONS = 0.077;
+        public static final double MAX_ROTATIONS = 0.075; //27 degrees max 
         public static final double MIN_ROTATIONS = 0;
 
         public static final double HOOD_GEAR_RATIO = 188.46; //reduction 

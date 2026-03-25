@@ -108,6 +108,11 @@ public final class Constants {
         public static final double maxAngularVelocity = 11.5;
         /** Driver translation frame offset in degrees. Zero keeps joystick-forward aligned with robot-forward. */
         public static final double driverForwardOffsetDeg = 0.0;
+        /**
+         * When true, field-relative drive commands are rotated 180 degrees on Red alliance.
+         * Keep this false if you want joystick inversion to be controlled only in RobotContainer.
+         */
+        public static final boolean flipFieldFrameForRedAlliance = true;
 
         /* Neutral Modes */
         public static final NeutralModeValue angleNeutralMode = NeutralModeValue.Coast;
@@ -209,7 +214,7 @@ public final class Constants {
         /** Intake stowed rack position in meters. */
         public static final double STOW_POSITION_METERS = 0.0; // TODO tune
         /** Intake deployed rack position in meters. */
-        public static final double DEPLOY_POSITION_METERS = Units.inchesToMeters(18); // TODO tune
+        public static final double DEPLOY_POSITION_METERS = 0.24; // TODO tune
         /** Pinion pitch diameter used to convert motor rotations into rack travel. */
         public static final double PINION_PITCH_DIAMETER_METERS = Units.inchesToMeters(1.0); // TODO tune
         /** Pinion rotations produced by one motor rotation. */
@@ -217,19 +222,19 @@ public final class Constants {
         /** Linear rack travel for one motor rotation. */
         public static final double RACK_METERS_PER_MOTOR_ROTATION =
                 (Math.PI * PINION_PITCH_DIAMETER_METERS) * PINION_ROTATIONS_PER_MOTOR_ROTATION;
-        public static final double EXTENSION_kP = 0;
+        public static final double EXTENSION_kP = 11;
         public static final double EXTENSION_kI = 0;
-        public static final double EXTENSION_kD = 0.0; // TODO tune
+        public static final double EXTENSION_kD = 0; // TODO tune
         /** Extension feedforward gains use motor rotations/sec units (not meters/sec). */
         public static final double EXTENSION_kS = 0; //TODO TUNE
-        public static final double EXTENSION_kV = 0; 
+        public static final double EXTENSION_kV = 0.3; 
         public static final double EXTENSION_kA = 0.0;
         /** Open-loop intake roller voltage command (volts). */
         public static final double ROLLER_VOLTAGE = 6.0; // TODO tune
         /** Talon voltage ramp period (seconds) for intake extension motor commands. */
-        public static final double EXTENSION_VOLTAGE_RAMP_SECONDS = 0.2; // TODO tune
-        public static final double EXTENSION_MAX_VELOCITY_METERS_PER_SEC = 2 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
-        public static final double EXTENSION_MAX_ACCELERATION_METERS_PER_SEC_SQ = 1 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
+        public static final double EXTENSION_VOLTAGE_RAMP_SECONDS = 0.0; // TODO tune
+        public static final double EXTENSION_MAX_VELOCITY_METERS_PER_SEC = 2; //TODO TUNE
+        public static final double EXTENSION_MAX_ACCELERATION_METERS_PER_SEC_SQ = 0.8; //TODO TUNE
         public static final double POSITION_TOLERANCE_METERS = .01 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
         public static final double AGITATE_AMPLITUDE_METERS = 0.5 * RACK_METERS_PER_MOTOR_ROTATION;
         public static final double AGITATE_PERIOD_SEC = 0.75;
@@ -334,32 +339,38 @@ public final class Constants {
         public record Entry(double distanceMeters, double hoodDegrees, double flywheelRpm) {}
 
         /**
-         * Empirical calibration table. Seed values are placeholders — tune each point
-         * on the real robot. See TuningManager ShotTable/ entries for live adjustment.
+         * Empirical calibration table. Tune each point on the real robot by shooting
+         * at that distance and recording the hood angle and RPM that land consistently.
          */
         public static final Entry[] SHOT_LOOKUP = new Entry[] {
-                new Entry(1.0,  8.0, 2000),
-                new Entry(1.5, 10.0, 2300),
-                new Entry(2.0, 14.0, 2700),
-                new Entry(2.5, 18.0, 3000),
-                new Entry(3.0, 22.0, 3400),
-                new Entry(3.5, 25.0, 3800),
-                new Entry(4.0, 28.0, 4200),
-                new Entry(4.5, 30.0, 4500)
+                new Entry(1.94124308631,                    10.0, 2000),
+                new Entry(2 + Units.inchesToMeters(17),     18.0, 3000),
+                new Entry(3 + Units.inchesToMeters(17),     25.0, 3800),
+                new Entry(4 + Units.inchesToMeters(17),     30.0, 4500)
         };
 
         public static final double MAX_RANGE_METERS = 5.0;
+
+        /**
+         * Vertical height from the shooter exit point up to the hub target opening (meters).
+         */
+        public static final double HUB_HEIGHT_ABOVE_SHOOTER_METERS = 1.321289712;
 
         /**
          * Outer diameter of the flywheel wheel that contacts the ball (meters).
          * Used for RPM ↔ exit velocity conversion in velocity composition.
          */
         public static final double FLYWHEEL_WHEEL_DIAMETER_METERS = Units.inchesToMeters(4.0);
+
+        /**
+         * Efficiency factor (0–1) for the flywheel-to-ball energy transfer.
+         */
+        public static final double FLYWHEEL_EFFICIENCY = 1;
     }
 
     public static final class LEDs {
         public static final int CANDLE_ID = 0;
-        public static final int LED_COUNT = 110;
+        public static final int LED_COUNT = 112;
     }
 
     public static final class Power {

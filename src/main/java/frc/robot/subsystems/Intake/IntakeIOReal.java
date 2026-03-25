@@ -29,7 +29,8 @@ public class IntakeIOReal implements IntakeIO {
         rollerMotor.getConfigurator().apply(rollerConfig);
 
         rollerMotor.setNeutralMode(NeutralModeValue.Coast);
-        extensionMotor.setNeutralMode(NeutralModeValue.Brake);
+        extensionMotor.setNeutralMode(NeutralModeValue.Coast);
+        extensionMotor.setPosition(0.0);
     }
 
     @Override
