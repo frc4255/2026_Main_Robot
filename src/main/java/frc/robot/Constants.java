@@ -260,7 +260,7 @@ public final class Constants {
 
         public static final double SPINDEXER_GEAR_RATIO = 18; //Reduction
         /** Nominal spindexer command velocity in motor rotations per second. */
-        public static final double SPINDEXER_VELOCITY_REV_PER_SEC = 1.25; //TODO TUNE
+        public static final double SPINDEXER_VELOCITY_REV_PER_SEC = 0.75; //TODO TUNE
         /** Indexed safe position in motor rotations. */
         public static final double SPINDEXER_INDEX_POSITION_ROTATIONS = 0.0; // indexed safe position
         /** Velocity constraint in motor rotations per second. */
@@ -277,7 +277,7 @@ public final class Constants {
         public static final double SPINDEXER_kD = 0.0; //TODO TUNE
         /** Feedforward gains use internal rad/s units. */
         public static final double SPINDEXER_kS = 0.2; //TODO TUNE
-        public static final double SPINDEXER_kV = 0.925;
+        public static final double SPINDEXER_kV = 0.8;
         public static final double SPINDEXER_kA = 0.0; //TODO TUNE
         /** Talon ramp periods (seconds) for the main spindexer motor (not the roller). */
         public static final double SPINDEXER_OPEN_LOOP_RAMP_SECONDS = 0.2; //TODO tune
