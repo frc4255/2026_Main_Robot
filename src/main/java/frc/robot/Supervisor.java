@@ -171,20 +171,12 @@ public class Supervisor extends SubsystemBase {
         currentMode = Mode.IDLE;
     }
 
-    private static final double FLYWHEEL_IDLE_RPM = 4000.0;
-
     private void handleIdle() {
         intake.extendFull();
         intake.stopRoller();
         spindexer.stopSpindexer();
         hood.goToStowed();
-
-        if (robotState.isInScoringRange()) {
-            flywheel.start();
-            flywheel.speedRequest(FLYWHEEL_IDLE_RPM);
-        } else {
-            flywheel.stop();
-        }
+        flywheel.stop();
     }
 
     private void handleDoingNothing() {
@@ -201,9 +193,7 @@ public class Supervisor extends SubsystemBase {
         }
         spindexer.runSpindexer();
         hood.goToStowed();
-
-        flywheel.start();
-        flywheel.speedRequest(FLYWHEEL_IDLE_RPM);
+        flywheel.stop();
     }
 
     private void handleShooting() {
