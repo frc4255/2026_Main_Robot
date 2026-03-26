@@ -45,6 +45,10 @@ public class LEDsIOCANdle implements LEDsIO {
         String key = "solid:" + r + "," + g + "," + b;
         if (key.equals(lastCommandKey)) return;
         lastCommandKey = key;
+        // Stop any running slot-0 animation (Larson, Strobe, Rainbow) before applying a
+        // static color. Without this, the CANdle's animation engine keeps running the old
+        // animation on slot 0 and overrides the SolidColor command.
+        candle.setControl(new EmptyAnimation(0));
         candle.setControl(
                 new SolidColor(startIndex, endIndex)
                         .withColor(new RGBWColor(r, g, b)));

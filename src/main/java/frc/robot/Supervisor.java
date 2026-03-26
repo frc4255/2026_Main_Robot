@@ -105,6 +105,7 @@ public class Supervisor extends SubsystemBase {
             case DONOTHING -> handleDoingNothing();
         }
 
+        robotState.setFlywheelReady(currentMode == Mode.SHOOTING && readyToShoot());
         updateLEDs();
         Logger.recordOutput("Supervisor/Mode", currentMode.name());
     }

@@ -63,6 +63,11 @@ public class RobotState {
     private boolean shuttleActive = false;
     private boolean shuttleBlocked = false;
 
+    // LED priority flags — written by Supervisor and safety commands, read by UpdateLEDState
+    private boolean flywheelReady = false;
+    private boolean lowBattery = false;
+    private boolean motorFault = false;
+
     private static class TimedState {
         final double timestamp;
         final Pose2d pose;
@@ -554,4 +559,13 @@ public class RobotState {
     public void setShuttleOverride(ShuttleOverride override) {
         shuttleOverride = override;
     }
+
+    public void setFlywheelReady(boolean ready) { flywheelReady = ready; }
+    public boolean isFlywheelReady() { return flywheelReady; }
+
+    public void setLowBattery(boolean low) { lowBattery = low; }
+    public boolean isLowBattery() { return lowBattery; }
+
+    public void setMotorFault(boolean fault) { motorFault = fault; }
+    public boolean isMotorFault() { return motorFault; }
 }

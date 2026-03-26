@@ -21,6 +21,8 @@ import frc.robot.autos.*;
 import frc.robot.commands.*;
 import frc.robot.commands.Shooter.AutoAimTurret;
 import frc.robot.commands.Background.UpdateLEDState;
+import frc.robot.commands.Safety.MonitorBrownout;
+import frc.robot.commands.Safety.CheckMotorFaults;
 import frc.robot.commands.Supervisor.ClearSupervisorOverride;
 import frc.robot.commands.Supervisor.SetSupervisorMode;
 import frc.robot.commands.Supervisor.ToggleStowedMode;
@@ -141,6 +143,11 @@ public class RobotContainer {
         s_Swerve.bindRobotState(robotState);
         s_Turret.setDefaultCommand(new AutoAimTurret(s_Turret, robotState, s_Swerve::getGyroYaw));
         s_LEDs.setDefaultCommand(new UpdateLEDState(s_LEDs, robotState));
+
+        // Safety monitors — run continuously alongside the LED default command via RobotState flags.
+        // TODO: replace () -> false with real fault suppliers from each subsystem once exposed.
+        new MonitorBrownout(s_Flywheel, s_Spindexer, robotState).schedule();
+        new CheckMotorFaults(robotState, () -> false).schedule();
 
         // Configure the button bindings
         configureButtonBindings();
