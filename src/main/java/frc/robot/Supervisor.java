@@ -2,6 +2,7 @@ package frc.robot;
 
 import java.util.function.BooleanSupplier;
 
+import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.TestModeUtil;
 import frc.robot.tuning.TuningManager;
@@ -39,6 +40,8 @@ public class Supervisor extends SubsystemBase {
     private boolean stowed = false;
     private Mode currentMode = Mode.DONOTHING;
     private boolean manualOverride = false;
+    private boolean shootingFeedStarted = false;
+    private double shootingFeedStartTimeSec = Double.NaN;
 
     public Supervisor(
             Swerve drive,
@@ -96,6 +99,9 @@ public class Supervisor extends SubsystemBase {
 
         updateMode();
         robotState.setSupervisorMode(currentMode);
+        if (currentMode != Mode.SHOOTING) {
+            resetShootingFeedLatch();
+        }
 
         switch (currentMode) {
             case INTAKING -> handleIntaking();
@@ -153,7 +159,7 @@ public class Supervisor extends SubsystemBase {
         }
 
         // Shooting takes priority over intaking. When both are held, the robot shoots
-        // while the intake agitates (handled by handleShooting()).
+        // while intake behavior is handled by handleShooting().
         if (shooting) {
             currentMode = Mode.SHOOTING;
             return;
@@ -210,7 +216,10 @@ public class Supervisor extends SubsystemBase {
             hood.goToStowed();
             spindexer.stopSpindexer();
             intake.stow();
+            resetShootingFeedLatch();
             Logger.recordOutput("Supervisor/ReadyToShoot", false);
+            Logger.recordOutput("Supervisor/ShootingFeedStarted", false);
+            Logger.recordOutput("Supervisor/ShootingStowAgitateActive", false);
             return;
         }
 
@@ -221,19 +230,36 @@ public class Supervisor extends SubsystemBase {
         hood.setAngleDegrees(robotState.getHoodAngleDeg());
 
         // Gate feeding until flywheel is up to speed.
-        if (readyToShoot()) {
+        boolean ready = readyToShoot();
+        if (ready) {
             spindexer.runSpindexer();
+            if (!shootingFeedStarted) {
+                shootingFeedStarted = true;
+                shootingFeedStartTimeSec = Timer.getFPGATimestamp();
+            }
         } else {
             spindexer.stopSpindexer();
         }
-        Logger.recordOutput("Supervisor/ReadyToShoot", readyToShoot());
+        Logger.recordOutput("Supervisor/ReadyToShoot", ready);
+        Logger.recordOutput("Supervisor/ShootingFeedStarted", shootingFeedStarted);
 
         // Intake must always respect trench zone — no agitation in trench, but stay deployed.
         if (robotState.isNearTrench()) {
             intake.extendFull();
             intake.stopRoller();
+            Logger.recordOutput("Supervisor/ShootingStowAgitateActive", false);
         } else {
-            intake.agitate();
+            boolean stowAgitateActive = shootingFeedStarted
+                    && !Double.isNaN(shootingFeedStartTimeSec)
+                    && (Timer.getFPGATimestamp() - shootingFeedStartTimeSec)
+                            >= Constants.Intake.STOW_AGITATE_START_DELAY_SEC;
+            if (stowAgitateActive) {
+                intake.agitateWhileStowing();
+            } else {
+                intake.extendFull();
+                intake.stopRoller();
+            }
+            Logger.recordOutput("Supervisor/ShootingStowAgitateActive", stowAgitateActive);
         }
     }
 
@@ -317,5 +343,11 @@ public class Supervisor extends SubsystemBase {
         stowed = false;
         stowToggleLatched = false;
         shuttleLatched = false;
+        resetShootingFeedLatch();
+    }
+
+    private void resetShootingFeedLatch() {
+        shootingFeedStarted = false;
+        shootingFeedStartTimeSec = Double.NaN;
     }
 }

@@ -32,6 +32,9 @@ public class Intake extends SubsystemBase {
     private double extensionGoalMeters;
     private double previousExtensionSetpointTimestampSec = Timer.getFPGATimestamp();
     private double agitateStartTime = Timer.getFPGATimestamp();
+    private double stowAgitateStartTimeSec = Timer.getFPGATimestamp();
+    private double stowAgitateStartPositionMeters = Constants.Intake.DEPLOY_POSITION_METERS;
+    private double stowAgitateLastCallTimeSec = Double.NEGATIVE_INFINITY;
 
     public Intake() {
         this(RobotBase.isReal() ? new IntakeIOReal() : new IntakeIOSim());
@@ -52,6 +55,7 @@ public class Intake extends SubsystemBase {
         extensionProfileGoal = new TrapezoidProfile.State(extensionGoalMeters, 0.0);
         extensionPID.reset();
         previousExtensionSetpointTimestampSec = Timer.getFPGATimestamp();
+        stowAgitateStartPositionMeters = extensionGoalMeters;
     }
 
     public void setExtensionPosition(double request) {
@@ -150,6 +154,40 @@ public class Intake extends SubsystemBase {
         double offset = Math.sin((2 * Math.PI / Constants.Intake.AGITATE_PERIOD_SEC) * elapsed)
                 * Constants.Intake.AGITATE_AMPLITUDE_METERS;
         setExtensionGoal(Constants.Intake.DEPLOY_POSITION_METERS + offset);
+        intakeFuel();
+    }
+
+    /**
+     * Oscillate the intake while slowly retracting toward stow.
+     * Ends in a normal stowed hold once the inward baseline reaches stow.
+     */
+    public void agitateWhileStowing() {
+        final double restartGapSec = 0.1;
+        double nowSec = Timer.getFPGATimestamp();
+        if (nowSec - stowAgitateLastCallTimeSec > restartGapSec) {
+            stowAgitateStartTimeSec = nowSec;
+            stowAgitateStartPositionMeters = getExtensionMeters();
+        }
+        stowAgitateLastCallTimeSec = nowSec;
+
+        double elapsedSec = nowSec - stowAgitateStartTimeSec;
+        double inwardGoalMeters = Math.max(
+                Constants.Intake.STOW_POSITION_METERS,
+                stowAgitateStartPositionMeters
+                        - Constants.Intake.STOW_AGITATE_RETRACT_SPEED_MPS * elapsedSec);
+        if (inwardGoalMeters <= Constants.Intake.STOW_POSITION_METERS + extensionPositionToleranceMeters) {
+            stow();
+            stopRoller();
+            return;
+        }
+
+        double oscillationMeters = Math.sin((2 * Math.PI / Constants.Intake.STOW_AGITATE_PERIOD_SEC) * elapsedSec)
+                * Constants.Intake.STOW_AGITATE_AMPLITUDE_METERS;
+        double commandedGoalMeters = MathUtil.clamp(
+                inwardGoalMeters + oscillationMeters,
+                Constants.Intake.STOW_POSITION_METERS,
+                Constants.Intake.DEPLOY_POSITION_METERS);
+        setExtensionGoal(commandedGoalMeters);
         intakeFuel();
     }
 

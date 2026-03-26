@@ -230,14 +230,22 @@ public final class Constants {
         public static final double EXTENSION_kV = 0.3; 
         public static final double EXTENSION_kA = 0.0;
         /** Open-loop intake roller voltage command (volts). */
-        public static final double ROLLER_VOLTAGE = 6.0; // TODO tune
+        public static final double ROLLER_VOLTAGE = 12.0; // TODO tune
         /** Talon voltage ramp period (seconds) for intake extension motor commands. */
         public static final double EXTENSION_VOLTAGE_RAMP_SECONDS = 0.0; // TODO tune
         public static final double EXTENSION_MAX_VELOCITY_METERS_PER_SEC = 2; //TODO TUNE
         public static final double EXTENSION_MAX_ACCELERATION_METERS_PER_SEC_SQ = 0.8; //TODO TUNE
         public static final double POSITION_TOLERANCE_METERS = .01 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
-        public static final double AGITATE_AMPLITUDE_METERS = 0.5 * RACK_METERS_PER_MOTOR_ROTATION;
+        public static final double AGITATE_AMPLITUDE_METERS = 0.15;
         public static final double AGITATE_PERIOD_SEC = 0.75;
+        /** Oscillation amplitude used while stow-agitating. */
+        public static final double STOW_AGITATE_AMPLITUDE_METERS = 0.075;
+        /** Oscillation period used while stow-agitating. */
+        public static final double STOW_AGITATE_PERIOD_SEC = 0.75;
+        /** Nominal inward retract speed while stow-agitating. */
+        public static final double STOW_AGITATE_RETRACT_SPEED_MPS = 0.10;
+        /** Delay after shooter feed starts before stow-agitation begins. */
+        public static final double STOW_AGITATE_START_DELAY_SEC = 0.20;
         public static final double SPINDEXER_SAFETY_THRESHOLD = 0.2;
         public static final double HARDSTOP_ZERO_CURRENT_THRESHOLD = 20.0; // Current spike threshold for zeroing
         public static final double HARDSTOP_ZERO_TIMEOUT_SEC = 1.0; // Timeout while searching for hardstop
@@ -250,15 +258,15 @@ public final class Constants {
         public static final double ROLLER_SPEED = 0.5; //TODO TUNE
         private static final double TWO_PI = 2.0 * Math.PI;
 
-        public static final double SPINDEXER_GEAR_RATIO = 50; //Reduction
+        public static final double SPINDEXER_GEAR_RATIO = 18; //Reduction
         /** Nominal spindexer command velocity in motor rotations per second. */
-        public static final double SPINDEXER_VELOCITY_REV_PER_SEC = 3; //TODO TUNE
+        public static final double SPINDEXER_VELOCITY_REV_PER_SEC = 1.25; //TODO TUNE
         /** Indexed safe position in motor rotations. */
         public static final double SPINDEXER_INDEX_POSITION_ROTATIONS = 0.0; // indexed safe position
         /** Velocity constraint in motor rotations per second. */
-        public static final double SPINDEXER_MAX_VELOCITY_REV_PER_SEC = 15.0; //TODO TUNE
+        public static final double SPINDEXER_MAX_VELOCITY_REV_PER_SEC = 2.5; //TODO TUNE
         /** Acceleration constraint in motor rotations per second squared. */
-        public static final double SPINDEXER_MAX_ACCELERATION_REV_PER_SEC_SQ = 2.0; //TODO TUNE
+        public static final double SPINDEXER_MAX_ACCELERATION_REV_PER_SEC_SQ = 1.5; //TODO TUNE
         /** Closed-loop velocity tolerance in motor rotations per second. */
         public static final double SPINDEXER_VELOCITY_TOLERANCE_REV_PER_SEC = 10.0; //TODO TUNE
         /** Position tolerance in motor rotations. */
@@ -275,41 +283,11 @@ public final class Constants {
         public static final double SPINDEXER_OPEN_LOOP_RAMP_SECONDS = 0.2; //TODO tune
         public static final double SPINDEXER_CLOSED_LOOP_RAMP_SECONDS = 0.2; //TODO tune
         public static final double ROLLER_CURRENT_LIMIT = 20; //TODO TUNE
-        public static final double SPINDEXER_CURRENT_LIMIT = 20; //TODO TUNE
+        public static final double SPINDEXER_CURRENT_LIMIT = 35; //TODO TUNE
         public static final double ROTATE_CURRENT_THRESHOLD = 0.1; //TODO TUNE
         public static final double SPIN_CURRENT_THRESHOLD = 0.1; //TODO TUNE
-        public static final double ROLLER_STATOR = 25; //TODO TUNE
-        public static final double SPINDEXER_STATOR = 25; //TODO TUNE
-
-        // --- Jam detection and unjam recovery ---
-        /**
-         * Minimum commanded velocity (rad/s) before jam detection is active.
-         * Prevents false triggers when the spindexer is intentionally stopped.
-         */
-        public static final double JAM_DETECTION_MIN_CMD_VEL_RAD_PER_SEC =
-                Units.rotationsToRadians(1.0); // TODO TUNE
-        /**
-         * Actual velocity (rad/s) below which the spindexer is considered stalled.
-         * Set below the threshold reachable during normal spin-up within JAM_DEBOUNCE_SECONDS
-         * so acceleration from rest does not trigger a false jam.
-         */
-        public static final double JAM_VELOCITY_THRESHOLD_RAD_PER_SEC =
-                Units.rotationsToRadians(0.5); // TODO TUNE
-        /** Stator current (amps) considered a jam-related spike. */
-        public static final double JAM_CURRENT_THRESHOLD_AMPS = 15.0; // TODO TUNE
-        /**
-         * Duration (s) the jam condition must persist continuously before recovery fires.
-         * Must be longer than the time to spin up past JAM_VELOCITY_THRESHOLD_RAD_PER_SEC
-         * under SPINDEXER_MAX_ACCELERATION_REV_PER_SEC_SQ (~0.25 s), so set comfortably above that.
-         */
-        public static final double JAM_DEBOUNCE_SECONDS = 0.4; // TODO TUNE
-        /** Duration (s) of the reverse pulse used to clear the jam. */
-        public static final double JAM_REVERSE_SECONDS = 0.4; // TODO TUNE
-        /**
-         * Cooldown (s) after a recovery attempt during which jam detection is suppressed.
-         * Prevents the spindexer from oscillating if the ball is not fully cleared.
-         */
-        public static final double JAM_COOLDOWN_SECONDS = 0.75; // TODO TUNE
+        public static final double ROLLER_STATOR = 30; //TODO TUNE
+        public static final double SPINDEXER_STATOR = 30; //TODO TUNE
 
     }
 

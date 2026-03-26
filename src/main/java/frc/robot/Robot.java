@@ -40,7 +40,7 @@ public class Robot extends LoggedRobot{
     // Instantiate our RobotContainer.  This will perform all our button bindings, and put our
     // autonomous chooser on the dashboard.
 
-    Logger.recordMetadata("ProjectName", "ChudInator6700");
+    Logger.recordMetadata("ProjectName", "TheBigRC");
 
     if (isReal()) {
         Logger.addDataReceiver(new WPILOGWriter()); // Log to a USB stick ("/U/logs")
