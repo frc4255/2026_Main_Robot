@@ -154,9 +154,10 @@ public class RobotContainer {
         configureButtonBindings();
 
         // Auto chooser
-        autoChooser.setDefaultOption("Shoot Preload + Taxi",
-                new frc.robot.autos.ShootPreloadAndTaxi(s_Swerve, supervisor, s_Flywheel, s_Spindexer));
-        autoChooser.addOption("Example S-Curve", new exampleAuto(s_Swerve));
+        AutoRoutines autoRoutines = new AutoRoutines(s_Swerve, supervisor, s_Flywheel, s_Spindexer);
+        autoChooser.setDefaultOption("Right Side Default", autoRoutines.rightSideDefault().cmd());
+        autoChooser.addOption("Left Side Default", autoRoutines.leftSideDefault().cmd());
+        autoChooser.addOption("Hub Auto", autoRoutines.hubAuto().cmd());
         autoChooser.addOption("Do Nothing", new InstantCommand());
         SmartDashboard.putData("Auto Chooser", autoChooser);
     }
