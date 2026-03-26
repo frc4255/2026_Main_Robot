@@ -62,6 +62,7 @@ public class RobotState {
     private Mode supervisorMode = Mode.DONOTHING;
     private boolean shuttleActive = false;
     private boolean shuttleBlocked = false;
+    private String activeAimTargetName = "HUB";
 
     // LED priority flags — written by Supervisor and safety commands, read by UpdateLEDState
     private boolean flywheelReady = false;
@@ -101,6 +102,7 @@ public class RobotState {
         Logger.recordOutput("ShotModel/FlywheelRPM", shot.flywheelRpm());
         Logger.recordOutput("ShotModel/RangeMeters", shot.rangeMeters());
         Logger.recordOutput("Turret/ActiveAimPose", new Pose2d(activeTarget, shot.turretYaw()));
+        Logger.recordOutput("Turret/AimTarget", activeAimTargetName);
         SmartDashboard.putNumber("Tuning/ShotRangeMeters", shot.rangeMeters());
 
         // Zone telemetry
@@ -158,6 +160,7 @@ public class RobotState {
      * Tries the default target first; if the hub blocks it, tries the alternate.
      * Returns null if both are blocked.
      */
+    /** Picks the best unblocked shuttle target. Sets {@link #activeAimTargetName} as a side effect. Returns null if both blocked. */
     private Translation2d pickShuttleTarget(Translation2d robotPos) {
         Translation2d hubCenter = getAllianceHubTarget();
         double occlusionRadius = Constants.FieldZones.HUB_OCCLUSION_RADIUS_METERS;
@@ -170,12 +173,15 @@ public class RobotState {
                 : Constants.FieldZones.SHUTTLE_ALT;
 
         if (!isLineBlockedByHub(robotPos, primary, hubCenter, occlusionRadius)) {
+            activeAimTargetName = "SHUTTLE_DEFAULT";
             return primary;
         }
         if (!isLineBlockedByHub(robotPos, alt, hubCenter, occlusionRadius)) {
+            activeAimTargetName = "SHUTTLE_ALT";
             return alt;
         }
-        return null; // both blocked
+        activeAimTargetName = "HUB"; // both shuttle targets blocked, will fall back to hub
+        return null;
     }
 
     /**
@@ -214,6 +220,7 @@ public class RobotState {
             int override = (int) Math.round(TuningManager.TURRET_TARGET_OVERRIDE.get());
             if (override == 1) {
                 activeTarget = getAllianceHubTarget();
+                activeAimTargetName = "HUB";
                 shuttleActive = false;
                 shuttleBlocked = false;
                 Logger.recordOutput("RobotState/TargetOverride", "TUNING_HUB");
@@ -235,6 +242,7 @@ public class RobotState {
 
         if (shuttleOverride == ShuttleOverride.FORCE_HUB) {
             activeTarget = getAllianceHubTarget();
+            activeAimTargetName = "HUB";
             shuttleActive = false;
             shuttleBlocked = false;
             Logger.recordOutput("RobotState/TargetOverride", "FORCE_HUB");
@@ -255,16 +263,19 @@ public class RobotState {
         }
 
         // Auto mode: use field position to decide hub vs shuttle.
+        // Alliance zone (aim hub): blue x <= threshold, red x >= FIELD_LENGTH - threshold.
+        // Neutral zone (aim shuttle): blue x > threshold, red x < FIELD_LENGTH - threshold.
         double neutralZoneThreshold = Constants.FieldZones.NEUTRAL_ZONE_MAX_X_METERS;
-        boolean nearHub;
+        boolean inAllianceZone;
         if (isRedAlliance()) {
-            nearHub = pose.getX() < (FieldLayout.FIELD_LENGTH - neutralZoneThreshold);
+            inAllianceZone = pose.getX() >= (FieldLayout.FIELD_LENGTH - neutralZoneThreshold);
         } else {
-            nearHub = pose.getX() > neutralZoneThreshold;
+            inAllianceZone = pose.getX() <= neutralZoneThreshold;
         }
 
-        if (nearHub) {
+        if (inAllianceZone) {
             activeTarget = getAllianceHubTarget();
+            activeAimTargetName = "HUB";
             shuttleActive = false;
             shuttleBlocked = false;
             Logger.recordOutput("RobotState/TargetOverride", "AUTO_HUB");
@@ -540,9 +551,11 @@ public class RobotState {
     public boolean isInNeutralZone() {
         double threshold = Constants.FieldZones.NEUTRAL_ZONE_MAX_X_METERS;
         if (isRedAlliance()) {
-            return latestPose.getX() >= (FieldLayout.FIELD_LENGTH - threshold);
+            // Red alliance zone is the right side (high X); neutral is the left/center portion
+            return latestPose.getX() < (FieldLayout.FIELD_LENGTH - threshold);
         }
-        return latestPose.getX() <= threshold;
+        // Blue alliance zone is the left side (low X); neutral is the center/right portion
+        return latestPose.getX() > threshold;
     }
 
     /** Returns true when the robot is under the trench run and the hood must be stowed to avoid shearing. */
