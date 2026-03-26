@@ -84,7 +84,7 @@ public class Flywheel extends SubsystemBase{
     }
 
     public boolean isReady() {
-        return m_PIDController.atSetpoint();
+        return flyWheelSpeedRequestRadPerSec > 0 && m_PIDController.atSetpoint();
     }
 
     private void updateInputs() {

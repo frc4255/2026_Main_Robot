@@ -214,11 +214,11 @@ public final class Constants {
         /** Intake stowed rack position in meters. */
         public static final double STOW_POSITION_METERS = 0.0; // TODO tune
         /** Intake deployed rack position in meters. */
-        public static final double DEPLOY_POSITION_METERS = 0.24; // TODO tune
+        public static final double DEPLOY_POSITION_METERS = 0.355; // TODO tune
         /** Pinion pitch diameter used to convert motor rotations into rack travel. */
         public static final double PINION_PITCH_DIAMETER_METERS = Units.inchesToMeters(1.0); // TODO tune
         /** Pinion rotations produced by one motor rotation. */
-        public static final double PINION_ROTATIONS_PER_MOTOR_ROTATION = 0.6250; // TODO tune
+        public static final double PINION_ROTATIONS_PER_MOTOR_ROTATION = 1/ 1.31250; // TODO tune
         /** Linear rack travel for one motor rotation. */
         public static final double RACK_METERS_PER_MOTOR_ROTATION =
                 (Math.PI * PINION_PITCH_DIAMETER_METERS) * PINION_ROTATIONS_PER_MOTOR_ROTATION;

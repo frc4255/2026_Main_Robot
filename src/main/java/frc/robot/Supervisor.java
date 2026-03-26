@@ -1,7 +1,6 @@
 package frc.robot;
 
 import java.util.function.BooleanSupplier;
-import java.util.function.DoubleSupplier;
 
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.TestModeUtil;
@@ -29,7 +28,7 @@ public class Supervisor extends SubsystemBase {
     private final RobotState robotState;
 
     private final BooleanSupplier shootSupplier;
-    private final DoubleSupplier leftTriggerSupplier;
+    private final BooleanSupplier intakeSupplier;
     private final BooleanSupplier ejectSupplier;
     private final BooleanSupplier unjamSupplier;
     private final BooleanSupplier stowToggleSupplier;
@@ -51,7 +50,7 @@ public class Supervisor extends SubsystemBase {
             LEDs leds,
             RobotState robotState,
             BooleanSupplier shootSupplier,
-            DoubleSupplier leftTriggerSupplier,
+            BooleanSupplier intakeSupplier,
             BooleanSupplier ejectSupplier,
             BooleanSupplier unjamSupplier,
             BooleanSupplier stowToggleSupplier,
@@ -65,7 +64,7 @@ public class Supervisor extends SubsystemBase {
         this.leds = leds;
         this.robotState = robotState;
         this.shootSupplier = shootSupplier;
-        this.leftTriggerSupplier = leftTriggerSupplier;
+        this.intakeSupplier = intakeSupplier;
         this.ejectSupplier = ejectSupplier;
         this.unjamSupplier = unjamSupplier;
         this.stowToggleSupplier = stowToggleSupplier;
@@ -120,8 +119,7 @@ public class Supervisor extends SubsystemBase {
         }
 
         boolean shooting = shootSupplier.getAsBoolean();
-        double leftTrigger = leftTriggerSupplier.getAsDouble();
-        boolean intaking = leftTrigger >= Constants.DRIVER_TRIGGER_THRESHOLD;
+        boolean intaking = intakeSupplier.getAsBoolean();
         boolean ejecting = ejectSupplier.getAsBoolean();
 
         // Shuttle override toggle (rising-edge only)
