@@ -123,7 +123,7 @@ public class RobotContainer {
             s_LEDs,
             robotState,
             rightBumper::getAsBoolean,          // shoot (right bumper held)
-            this::getLeftTriggerAxis,            // intake (left trigger axis)
+            leftBumper::getAsBoolean,           // intake (left bumper held)
             buttonX::getAsBoolean,              // eject (X button)
             buttonY::getAsBoolean,              // unjam (Y button held)
             buttonB::getAsBoolean,              // stow toggle (B button)
