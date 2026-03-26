@@ -17,7 +17,7 @@ import frc.robot.subsystems.LEDs.LEDs;
 import org.littletonrobotics.junction.Logger;
 
 public class Supervisor extends SubsystemBase {
-    public enum Mode { IDLE, INTAKING, SHOOTING, EJECTING, POST_SHOOT, STOWED, DONOTHING }
+    public enum Mode { IDLE, INTAKING, SHOOTING, EJECTING, UNJAMMING, POST_SHOOT, STOWED, DONOTHING }
 
     private final Swerve drive;
     private final Intake intake;
@@ -31,6 +31,7 @@ public class Supervisor extends SubsystemBase {
     private final BooleanSupplier shootSupplier;
     private final DoubleSupplier leftTriggerSupplier;
     private final BooleanSupplier ejectSupplier;
+    private final BooleanSupplier unjamSupplier;
     private final BooleanSupplier stowToggleSupplier;
     private final BooleanSupplier shuttleOverrideSupplier;
 
@@ -52,6 +53,7 @@ public class Supervisor extends SubsystemBase {
             BooleanSupplier shootSupplier,
             DoubleSupplier leftTriggerSupplier,
             BooleanSupplier ejectSupplier,
+            BooleanSupplier unjamSupplier,
             BooleanSupplier stowToggleSupplier,
             BooleanSupplier shuttleOverrideSupplier) {
         this.drive = drive;
@@ -65,6 +67,7 @@ public class Supervisor extends SubsystemBase {
         this.shootSupplier = shootSupplier;
         this.leftTriggerSupplier = leftTriggerSupplier;
         this.ejectSupplier = ejectSupplier;
+        this.unjamSupplier = unjamSupplier;
         this.stowToggleSupplier = stowToggleSupplier;
         this.shuttleOverrideSupplier = shuttleOverrideSupplier;
     }
@@ -99,6 +102,7 @@ public class Supervisor extends SubsystemBase {
             case INTAKING -> handleIntaking();
             case SHOOTING -> handleShooting();
             case EJECTING -> handleEjecting();
+            case UNJAMMING -> handleUnjamming();
             case POST_SHOOT -> handlePostShoot();
             case STOWED -> handleStowed();
             case IDLE -> handleIdle();
@@ -127,7 +131,12 @@ public class Supervisor extends SubsystemBase {
         }
         shuttleLatched = shuttlePressed;
 
-        // Priority: eject > stow > shoot > intake > post-shoot transition > idle
+        // Priority: unjam > eject > stow > shoot > intake > post-shoot transition > idle
+        if (unjamSupplier.getAsBoolean()) {
+            currentMode = Mode.UNJAMMING;
+            return;
+        }
+
         if (ejecting) {
             currentMode = Mode.EJECTING;
             return;
@@ -235,6 +244,13 @@ public class Supervisor extends SubsystemBase {
         hood.goToStowed();
         intake.extendFull();
         intake.outtakeFuel();
+        spindexer.runSpindexerReverse();
+    }
+
+    private void handleUnjamming() {
+        flywheel.stop();
+        hood.goToStowed();
+        intake.stopRoller();
         spindexer.runSpindexerReverse();
     }
 

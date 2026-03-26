@@ -125,6 +125,7 @@ public class RobotContainer {
             rightBumper::getAsBoolean,          // shoot (right bumper held)
             this::getLeftTriggerAxis,            // intake (left trigger axis)
             buttonX::getAsBoolean,              // eject (X button)
+            buttonY::getAsBoolean,              // unjam (Y button held)
             buttonB::getAsBoolean,              // stow toggle (B button)
             buttonA::getAsBoolean);             // shuttle override (A button)
 
