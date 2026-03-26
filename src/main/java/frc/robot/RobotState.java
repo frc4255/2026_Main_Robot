@@ -330,7 +330,9 @@ public class RobotState {
         // Convert field-relative goal to robot-relative using Rotation2d.relativeTo().
         // This gives a correctly wrapped result in (-π, π].
         Rotation2d robotRelative = goalField.relativeTo(robotHeading);
-        double robotRelativeWrapped = robotRelative.getRadians();
+        // The turret encoder zero is at -π in the robot frame (physically points backward).
+        // To convert robot-frame angle θ to encoder space: encoder = θ - (-π) = θ + π.
+        double robotRelativeWrapped = robotRelative.getRadians() + Math.PI;
 
         if (!turretGoalInitialized) {
             lastTurretGoalFieldRad = turretCurrentRad + robotHeadingRad;
