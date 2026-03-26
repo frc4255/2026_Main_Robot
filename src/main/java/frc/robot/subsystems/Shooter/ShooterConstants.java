@@ -32,19 +32,18 @@ public class ShooterConstants {
         public static final double TURRET_MOTOR_GEAR_RATIO = 27.4038; //For every 1 spin of turret, 27.4 spins of motor
 
         /**
-         * Mount offset: the encoder reads 0 when the turret faces backward (rear of robot).
-         * A 180° offset maps encoder 0 → software -180°, so software 0° = physical forward.
+         * Mount offset: the encoder reads 0 when the turret faces backward.
+         * Software convention is 0 = forward, so we subtract 180° in the IO layer.
          */
         public static final double TURRET_MOUNT_OFFSET_RAD = Math.toRadians(180.0);
 
         // Mechanical soft limits for the turret pivot (radians).
-        // The turret neutral position is physical back (encoder 0 → software -180° with
-        // MOUNT_OFFSET = π).  Physical travel is ±190° from that back position, so the
-        // limits are -180° ± 190° = [-370°, +10°].  This keeps ±190° of travel available
-        // symmetrically from the back, and the 20° overlap near the forward position
-        // ([-10°, +10°]) lets the k×2π unwrap approach forward from either side.
-        public static final double MIN_ANGLE_RAD = Math.toRadians(-370.0);
-        public static final double MAX_ANGLE_RAD = Math.toRadians(10.0);
+        // Physical travel is ±190° from the forward-facing zero position.
+        // The 20° overlap near backward ([-190°, +190°]) means the k×2π unwrap search
+        // can approach backward from either side; the side closest to the current
+        // position is chosen automatically.
+        public static final double MIN_ANGLE_RAD = Math.toRadians(-190.0);
+        public static final double MAX_ANGLE_RAD = Math.toRadians(190.0);
 
         // Profiled PID gains and motion constraints (radians). TODO: tune on robot.
         public static final double TURRET_kP = 8;
