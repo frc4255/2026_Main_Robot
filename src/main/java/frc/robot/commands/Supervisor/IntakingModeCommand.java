@@ -10,8 +10,8 @@ import frc.robot.subsystems.Shooter.VariableHood.VariableHood;
 import frc.robot.subsystems.Spindexer.Spindexer;
 
 /**
- * Supervisor-mode command for INTAKING: runs intake, indexes forward, pre-spins flywheel, hood
- * stowed, and leaves turret to background auto-aim.
+ * Supervisor-mode command for INTAKING: runs intake only, keeps spindexer stopped, pre-spins
+ * flywheel, hood stowed, and leaves turret to background auto-aim.
  */
 public class IntakingModeCommand extends Command {
     private final Intake intake;
@@ -46,7 +46,7 @@ public class IntakingModeCommand extends Command {
     public void execute() {
         intake.extendFull();
         intake.intakeFuel();
-        spindexer.runSpindexer();
+        spindexer.stopSpindexer();
         hood.goToStowed();
 
         flywheel.speedRequest(robotState.getShooterRPM());

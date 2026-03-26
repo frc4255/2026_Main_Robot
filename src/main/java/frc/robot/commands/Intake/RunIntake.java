@@ -18,7 +18,7 @@ public class RunIntake extends Command {
     @Override
     public void initialize() {
         m_intake.intakeFuel();
-        m_spindexer.runSpindexer();
+        m_spindexer.stopSpindexer();
     }
 
     @Override

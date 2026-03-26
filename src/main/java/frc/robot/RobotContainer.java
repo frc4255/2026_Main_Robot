@@ -170,13 +170,13 @@ public class RobotContainer {
     private void configureButtonBindings() {
         /* Driver Controller — Competition Layout
          * Right bumper (hold): shoot (handled by Supervisor via shootSupplier)
-         * Left trigger (hold): intake (handled by Supervisor via leftTriggerSupplier)
+         * Left bumper (hold): intake (handled by Supervisor via intakeSupplier)
          * X button: eject (handled by Supervisor via ejectSupplier)
          * B button: toggle stow/retract (handled by Supervisor via stowToggleSupplier)
          * A button: cycle shuttle override (handled by Supervisor via shuttleOverrideSupplier)
          * Start: zero gyro
          *
-         * Note: right bumper, left trigger, X, B, and A are all read by the Supervisor
+         * Note: right bumper, left bumper, X, B, and A are all read by the Supervisor
          * directly via suppliers — no command bindings needed for those.
          */
         zeroGyro.onTrue(new InstantCommand(() -> s_Swerve.zeroHeading()));

@@ -198,7 +198,7 @@ public class Supervisor extends SubsystemBase {
         } else {
             intake.intakeFuel();
         }
-        spindexer.runSpindexer();
+        spindexer.stopSpindexer();
         hood.goToStowed();
         flywheel.stop();
     }
