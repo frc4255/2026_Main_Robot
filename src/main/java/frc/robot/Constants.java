@@ -343,13 +343,20 @@ public final class Constants {
          * at that distance and recording the hood angle and RPM that land consistently.
          */
         public static final Entry[] SHOT_LOOKUP = new Entry[] {
-                new Entry(1.94124308631,                    10.0, 2000),
-                new Entry(2 + Units.inchesToMeters(17),     18.0, 3000),
-                new Entry(3 + Units.inchesToMeters(17),     25.0, 3800),
-                new Entry(4 + Units.inchesToMeters(17),     30.0, 4500)
+                new Entry(1.25935,       0.0,  2000),
+                new Entry(1.516334,      0.0,  2100),
+                new Entry(1.7567367,     0.0,  2200),
+                new Entry(2.033,         0.0,  2300),
+                new Entry(2.47,          2.5,  2250),
+                new Entry(2.99,          3.5,  2350),
+                new Entry(3.506,         4.5,  2500),
+                new Entry(4.01,         20.0,  2450),
+                new Entry(4.50134,      18.0,  2600),
+                new Entry(5.06,         24.0,  3000),
+                new Entry(5.8094137283, 26.0,  3450)
         };
 
-        public static final double MAX_RANGE_METERS = 5.0;
+        public static final double MAX_RANGE_METERS = 6.0;
 
         /**
          * Vertical height from the shooter exit point up to the hub target opening (meters).
