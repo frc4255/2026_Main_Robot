@@ -103,6 +103,14 @@ public class RobotState {
         Logger.recordOutput("Turret/ActiveAimPose", new Pose2d(activeTarget, shot.turretYaw()));
         SmartDashboard.putNumber("Tuning/ShotRangeMeters", shot.rangeMeters());
 
+        // Zone telemetry
+        String currentZone = isNearTrench() ? "TRENCH" : isInNeutralZone() ? "NEUTRAL" : "ALLIANCE";
+        Logger.recordOutput("FieldZones/CurrentZone", currentZone);
+        Logger.recordOutput("FieldZones/InNeutralZone", isInNeutralZone());
+        Logger.recordOutput("FieldZones/NearTrench", isNearTrench());
+        Logger.recordOutput("FieldZones/ShuttleActive", isShuttleActive());
+        Logger.recordOutput("FieldZones/InScoringRange", isInScoringRange());
+
         // Ghost line visualization: target vector and turret setpoint vector in field frame
         double ghostLength = 2.0; // meters
         double targetYawRad = Math.atan2(
