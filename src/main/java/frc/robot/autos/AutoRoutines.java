@@ -21,6 +21,7 @@ import frc.robot.subsystems.Spindexer.Spindexer;
  */
 public class AutoRoutines {
     private final AutoFactory factory;
+    private final AutoFactory rightFactory;
     private final Supervisor supervisor;
     private final Flywheel flywheel;
     private final Spindexer spindexer;
@@ -46,14 +47,22 @@ public class AutoRoutines {
             false,  // no alliance flipping — separate left/right paths
             swerve
         );
+
+        this.rightFactory = new AutoFactory(
+            swerve::getPose,
+            swerve::setPose,
+            swerve::followTrajectory,
+            true,   // flip left-side paths when on Red alliance → produces right-side paths
+            swerve
+        );
     }
 
     public AutoRoutine rightSideDefault() {
-        return makeTwoCycleAuto("RightSideDefault", "RightSide");
+        return makeTwoCycleAuto("RightSideDefault", "LeftSide", rightFactory);
     }
 
     public AutoRoutine leftSideDefault() {
-        return makeTwoCycleAuto("LeftSideDefault", "LeftSide");
+        return makeTwoCycleAuto("LeftSideDefault", "LeftSide", factory);
     }
 
     /**
@@ -62,15 +71,15 @@ public class AutoRoutines {
      *
      * <p>Expected Choreo trajectories:
      * <ul>
-     *   <li>{@code prefix.Cycle1} — first full path (trench → center → alliance zone)
-     *   <li>{@code prefix.Cycle2} — second path (slightly different route, same pattern)
+     *   <li>{@code prefix_Cycle1} — first full path (trench → center → alliance zone)
+     *   <li>{@code prefix_Cycle2} — second path (slightly different route, same pattern)
      * </ul>
      */
-    private AutoRoutine makeTwoCycleAuto(String routineName, String prefix) {
-        AutoRoutine routine = factory.newRoutine(routineName);
+    private AutoRoutine makeTwoCycleAuto(String routineName, String prefix, AutoFactory f) {
+        AutoRoutine routine = f.newRoutine(routineName);
 
-        AutoTrajectory cycle1 = routine.trajectory(prefix + ".Cycle1");
-        AutoTrajectory cycle2 = routine.trajectory(prefix + ".Cycle2");
+        AutoTrajectory cycle1 = routine.trajectory(prefix + "_Cycle1");
+        AutoTrajectory cycle2 = routine.trajectory(prefix + "_Cycle2");
 
         // --- Routine start: deploy intake, reset odometry, follow first path ---
         routine.active().onTrue(
@@ -103,19 +112,19 @@ public class AutoRoutines {
 
     /**
      * Hub-start auto: shoot 8 preloads from directly in front of the hub, then path to outpost
-     * (intaking), shoot, path to depot (intaking), shoot.
+     * (intaking), shoot, return to hub area (intaking), shoot.
      *
      * <p>Expected Choreo trajectories:
      * <ul>
-     *   <li>{@code Hub.ToOutpost} — hub area → outpost
-     *   <li>{@code Hub.ToDepot} — outpost → depot
+     *   <li>{@code Hub_ToOutpost} — hub area → outpost
+     *   <li>{@code Outpost_ToHub} — outpost → hub area
      * </ul>
      */
     public AutoRoutine hubAuto() {
         AutoRoutine routine = factory.newRoutine("HubAuto");
 
-        AutoTrajectory toOutpost = routine.trajectory("Hub.ToOutpost");
-        AutoTrajectory toDepot   = routine.trajectory("Hub.ToDepot");
+        AutoTrajectory toOutpost = routine.trajectory("Hub_ToOutpost");
+        AutoTrajectory toHub     = routine.trajectory("Outpost_ToHub");
 
         // --- Routine start: shoot preloads, then start driving to outpost ---
         routine.active().onTrue(
@@ -127,17 +136,17 @@ public class AutoRoutines {
             )
         );
 
-        // Arrived at outpost → shoot, then drive to depot
+        // Arrived at outpost → shoot, then drive back to hub area
         toOutpost.done().onTrue(
             Commands.sequence(
                 new AutoShootSequence(supervisor, flywheel, spindexer, HUB_CYCLE_SHOOT_SECONDS),
                 Commands.runOnce(() -> supervisor.setMode(Supervisor.Mode.INTAKING)),
-                toDepot.cmd()
+                toHub.cmd()
             )
         );
 
-        // Arrived at depot → shoot, then restore teleop control
-        toDepot.done().onTrue(
+        // Arrived back at hub → shoot, then restore teleop control
+        toHub.done().onTrue(
             Commands.sequence(
                 new AutoShootSequence(supervisor, flywheel, spindexer, HUB_CYCLE_SHOOT_SECONDS),
                 Commands.runOnce(supervisor::clearOverride)
