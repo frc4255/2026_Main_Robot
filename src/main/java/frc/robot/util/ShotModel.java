@@ -89,6 +89,12 @@ public class ShotModel {
         Logger.recordOutput("ShotModel/FlightTimeSec", tFinal);
         Logger.recordOutput("ShotModel/ExitVelocityMPS", v0Field);
         Logger.recordOutput("ShotModel/CompensatedRangeM", compensatedRange);
+        Logger.recordOutput("ShotModel/RawRangeM", d0.getNorm());
+        Logger.recordOutput("ShotModel/RobotVxMPS", fieldRelativeSpeeds.vxMetersPerSecond);
+        Logger.recordOutput("ShotModel/RobotVyMPS", fieldRelativeSpeeds.vyMetersPerSecond);
+        Logger.recordOutput("ShotModel/LeadOffsetM",
+                d0.getNorm() - compensatedRange);
+        Logger.recordOutput("ShotModel/YawFieldDeg", Math.toDegrees(yawFieldRad));
 
         return new ShotSetpoint(yaw, hoodDeg, flywheelRpm, tFinal, compensatedRange);
     }
