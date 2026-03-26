@@ -74,21 +74,41 @@ public class Turret extends SubsystemBase {
 
     public void setGoalRadians(double angleRad) {
         if (!inputsPopulated) return; // Defer until we have real sensor data
-        setGoalInternal(angleRad, 0.0, inputs.positionRad);
+        setGoalInternal(angleRad, 0.0, inputs.positionRad, false);
     }
 
-    /** Position goal with explicit velocity feedforward (rad/s). */
+    /**
+     * Position goal with explicit velocity feedforward (rad/s).
+     * Called from AutoAimTurret — the angle is already unwrapped by calculateTurretControl,
+     * so we skip the k×2π re-search in clampToLimits and just hard-clamp.
+     */
     public void setGoalRadians(double angleRad, double velocityFeedforwardRadPerSec) {
         if (!inputsPopulated) return; // Defer until we have real sensor data
-        setGoalInternal(angleRad, velocityFeedforwardRadPerSec, goalAngleRad);
+        setGoalInternal(angleRad, velocityFeedforwardRadPerSec, goalAngleRad, true);
     }
 
-    private void setGoalInternal(double angleRad, double velocityFeedforwardRadPerSec, double referenceAngleRad) {
-        double clamped = clampToLimits(angleRad, referenceAngleRad);
+    /**
+     * @param preUnwrapped true when the caller already performed k×2π unwrapping
+     *                     (e.g. calculateTurretControl). Skips clampToLimits' own
+     *                     candidate search and uses a simple MathUtil.clamp instead.
+     */
+    private void setGoalInternal(double angleRad, double velocityFeedforwardRadPerSec,
+                                 double referenceAngleRad, boolean preUnwrapped) {
+        double clamped = preUnwrapped
+                ? MathUtil.clamp(angleRad,
+                        ShooterConstants.Turret.MIN_ANGLE_RAD,
+                        ShooterConstants.Turret.MAX_ANGLE_RAD)
+                : clampToLimits(angleRad, referenceAngleRad);
         goalVelocityFeedforwardRadPerSec = velocityFeedforwardRadPerSec;
         goalInitialized = true;
 
         if (controlMode == ControlMode.PROFILING) {
+            // During a wrap, don't abandon the committed goal for one on the opposite side.
+            // calculateTurretControl may transiently pick the near-side candidate while
+            // the turret is mid-slew; accepting it would cause oscillation.
+            if (wrapping && Math.abs(clamped - committedGoalRad) > Math.PI) {
+                return;
+            }
             double deadband = wrapping
                     ? ShooterConstants.Turret.WRAP_GOAL_DEADBAND_RAD
                     : ShooterConstants.Turret.PROFILE_GOAL_DEADBAND_RAD;

@@ -46,7 +46,7 @@ public class TurretIOReal implements TurretIO {
                 ShooterConstants.Turret.TURRET_CLOSED_LOOP_RAMP_SECONDS;
         turretMotor.getConfigurator().apply(config);
 
-        turretMotor.setNeutralMode(NeutralModeValue.Coast);
+        turretMotor.setNeutralMode(NeutralModeValue.Brake);
         // Zero the encoder at startup. The turret must be at its backward-facing rest
         // position when the robot is powered on — see class Javadoc.
         turretMotor.setPosition(0.0);
@@ -68,12 +68,9 @@ public class TurretIOReal implements TurretIO {
                 -(motorRotations / ShooterConstants.Turret.TURRET_MOTOR_GEAR_RATIO) * TWO_PI
                 - MOUNT_OFFSET_RAD;
 
-        if (ShooterConstants.Turret.MAX_ANGLE_RAD > ShooterConstants.Turret.MIN_ANGLE_RAD) {
-            measuredPositionRad = MathUtil.clamp(
-                    measuredPositionRad,
-                    ShooterConstants.Turret.MIN_ANGLE_RAD,
-                    ShooterConstants.Turret.MAX_ANGLE_RAD);
-        }
+        // NOTE: do NOT clamp measuredPositionRad to the soft limits here.
+        // The goal pipeline enforces limits; clamping the measurement would hide
+        // physical overtravel from the PID controller, making overrotation self-masking.
 
         double velocityRadPerSec = lastVelocityRadPerSec;
         double accelerationRadPerSecSq = inputs.accelerationRadPerSecSq;
