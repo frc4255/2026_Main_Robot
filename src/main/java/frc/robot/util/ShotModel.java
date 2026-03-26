@@ -13,8 +13,7 @@ import org.littletonrobotics.junction.Logger;
  * <p>Both values are looked up per distance from calibration tables seeded from
  * {@link Constants.ShotParameters#SHOT_LOOKUP} and live-tunable via the dashboard.
  *
- * <p>Velocity-compensated lead and velocity composition are preserved to support
- * shoot-on-the-move.
+ * <p>Velocity-compensated lead is applied to support shoot-on-the-move.
  */
 public class ShotModel {
     /** Immutable shot setpoint container. */
@@ -48,9 +47,8 @@ public class ShotModel {
      * Calculate shot setpoints with velocity-compensated lead.
      *
      * <p>The turret yaw is adjusted so the ball arrives where the target will be relative to
-     * where the robot will be after flight time. Flywheel RPM is further adjusted for the radial
-     * velocity component (closing/opening speed) so exit velocity compensates for robot motion
-     * toward or away from the target.
+     * where the robot will be after flight time. The table RPM at the compensated range is used
+     * directly — the lead offset already accounts for the ball inheriting the robot's velocity.
      */
     public ShotSetpoint calculate(
             Pose2d robotPose, ChassisSpeeds fieldRelativeSpeeds, Translation2d targetPosition) {
@@ -78,19 +76,10 @@ public class ShotModel {
         double v0Field = rpmToVelocity(rpmBase);
         double tFinal = estimateFlightTime(compensatedRange, rpmBase, hoodDeg);
 
-        // Velocity composition: the ball inherits the robot's velocity when launched.
-        // The table RPM represents the field-relative exit speed needed.
-        // The flywheel only needs to provide the difference: v0Robot = v0Field - v_robot·r̂
-        // where r̂ is the unit vector along the launch direction (toward the compensated target).
-        double v0Robot = v0Field;
-        if (compensatedRange > 0.1) {
-            double launchX = compensatedRelative.getX() / compensatedRange;
-            double launchY = compensatedRelative.getY() / compensatedRange;
-            double radialRobotSpeed = fieldRelativeSpeeds.vxMetersPerSecond * launchX
-                    + fieldRelativeSpeeds.vyMetersPerSecond * launchY;
-            v0Robot = Math.max(0, v0Field - radialRobotSpeed);
-        }
-        double flywheelRpm = velocityToRpm(v0Robot);
+        // No separate velocity composition needed — the lead compensation already shifts the
+        // aim point and lookup distance to account for the ball inheriting the robot's velocity.
+        // The table RPM at compensatedRange is the correct flywheel setpoint.
+        double flywheelRpm = rpmBase;
 
         double yawFieldRad = Math.atan2(compensatedRelative.getY(), compensatedRelative.getX());
         Rotation2d yaw = Rotation2d.fromRadians(yawFieldRad);
@@ -98,10 +87,8 @@ public class ShotModel {
         Logger.recordOutput("ShotModel/HoodDeg", hoodDeg);
         Logger.recordOutput("ShotModel/FlywheelRPM", flywheelRpm);
         Logger.recordOutput("ShotModel/FlightTimeSec", tFinal);
-        Logger.recordOutput("ShotModel/ExitVelocityFieldMPS", v0Field);
-        Logger.recordOutput("ShotModel/ExitVelocityRobotMPS", v0Robot);
+        Logger.recordOutput("ShotModel/ExitVelocityMPS", v0Field);
         Logger.recordOutput("ShotModel/CompensatedRangeM", compensatedRange);
-        Logger.recordOutput("ShotModel/BaseTableRPM", rpmBase);
 
         return new ShotSetpoint(yaw, hoodDeg, flywheelRpm, tFinal, compensatedRange);
     }
