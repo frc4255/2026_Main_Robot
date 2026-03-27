@@ -159,34 +159,43 @@ public class Intake extends SubsystemBase {
 
     /**
      * Oscillate the intake while slowly retracting toward stow.
-     * Ends in a normal stowed hold once the inward baseline reaches stow.
+     * Retract stops before full stow so oscillation can stay symmetric at full amplitude.
      */
     public void agitateWhileStowing() {
         final double restartGapSec = 0.1;
         double nowSec = Timer.getFPGATimestamp();
+
+        // Hard-clip the stow-agitate bounds to physical extension limits.
+        double minExtensionMeters = MathUtil.clamp(
+                Constants.Intake.STOW_AGITATE_MIN_EXTENSION_METERS,
+                Constants.Intake.STOW_POSITION_METERS,
+                Constants.Intake.DEPLOY_POSITION_METERS);
+        double maxExtensionMeters = Constants.Intake.DEPLOY_POSITION_METERS;
+        double maxSymmetricAmplitudeMeters = (maxExtensionMeters - minExtensionMeters) / 2.0;
+        double oscillationAmplitudeMeters =
+                Math.min(Math.abs(Constants.Intake.STOW_AGITATE_AMPLITUDE_METERS), maxSymmetricAmplitudeMeters);
+        double minCenterMeters = minExtensionMeters + oscillationAmplitudeMeters;
+        double maxCenterMeters = maxExtensionMeters - oscillationAmplitudeMeters;
+
         if (nowSec - stowAgitateLastCallTimeSec > restartGapSec) {
             stowAgitateStartTimeSec = nowSec;
-            stowAgitateStartPositionMeters = getExtensionMeters();
+            stowAgitateStartPositionMeters = MathUtil.clamp(getExtensionMeters(), minCenterMeters, maxCenterMeters);
         }
         stowAgitateLastCallTimeSec = nowSec;
 
         double elapsedSec = nowSec - stowAgitateStartTimeSec;
-        double inwardGoalMeters = Math.max(
-                Constants.Intake.STOW_POSITION_METERS,
-                stowAgitateStartPositionMeters
-                        - Constants.Intake.STOW_AGITATE_RETRACT_SPEED_MPS * elapsedSec);
-        if (inwardGoalMeters <= Constants.Intake.STOW_POSITION_METERS + extensionPositionToleranceMeters) {
-            stow();
-            stopRoller();
-            return;
-        }
-
-        double oscillationMeters = Math.sin((2 * Math.PI / Constants.Intake.STOW_AGITATE_PERIOD_SEC) * elapsedSec)
-                * Constants.Intake.STOW_AGITATE_AMPLITUDE_METERS;
+        double retractingCenterMeters =
+                stowAgitateStartPositionMeters - Constants.Intake.STOW_AGITATE_RETRACT_SPEED_MPS * elapsedSec;
+        // Retract only until the center reaches the symmetric-amplitude limit.
+        // Past this point we hold center to preserve full in/out swing.
+        double oscillationCenterMeters = MathUtil.clamp(retractingCenterMeters, minCenterMeters, maxCenterMeters);
+        double oscillationMeters =
+                Math.sin((2 * Math.PI / Constants.Intake.STOW_AGITATE_PERIOD_SEC) * elapsedSec)
+                        * oscillationAmplitudeMeters;
         double commandedGoalMeters = MathUtil.clamp(
-                inwardGoalMeters + oscillationMeters,
-                Constants.Intake.STOW_POSITION_METERS,
-                Constants.Intake.DEPLOY_POSITION_METERS);
+                oscillationCenterMeters + oscillationMeters,
+                minExtensionMeters,
+                maxExtensionMeters);
         setExtensionGoal(commandedGoalMeters);
         intakeFuel();
     }

@@ -244,6 +244,8 @@ public final class Constants {
         public static final double STOW_AGITATE_PERIOD_SEC = 0.75;
         /** Nominal inward retract speed while stow-agitating. */
         public static final double STOW_AGITATE_RETRACT_SPEED_MPS = 0.10;
+        /** Minimum extension allowed while stow-agitating (keeps intake from fully stowing). */
+        public static final double STOW_AGITATE_MIN_EXTENSION_METERS = 0.05;
         /** Delay after shooter feed starts before stow-agitation begins. */
         public static final double STOW_AGITATE_START_DELAY_SEC = 0.20;
         public static final double SPINDEXER_SAFETY_THRESHOLD = 0.2;
@@ -335,7 +337,7 @@ public final class Constants {
                 new Entry(1.7567367,     0.0,  2200),
                 new Entry(2.033,         0.0,  2300),
                 new Entry(2.47,          2.5,  2250),
-                new Entry(2.99,          3.5,  2350),
+                new Entry(3.0599,          12,  2500),
                 new Entry(3.506,         4.5,  2500),
                 new Entry(4.01,         20.0,  2450),
                 new Entry(4.50134,      18.0,  2600),

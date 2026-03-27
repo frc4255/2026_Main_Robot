@@ -82,6 +82,10 @@ public class ShotModel {
         double flywheelRpm = rpmBase;
 
         double yawFieldRad = Math.atan2(compensatedRelative.getY(), compensatedRelative.getX());
+        double rawYawFieldRad = Math.atan2(d0.getY(), d0.getX());
+        double velocityCompYawRad = Math.atan2(
+                Math.sin(yawFieldRad - rawYawFieldRad),
+                Math.cos(yawFieldRad - rawYawFieldRad));
         Rotation2d yaw = Rotation2d.fromRadians(yawFieldRad);
 
         Logger.recordOutput("ShotModel/HoodDeg", hoodDeg);
@@ -92,9 +96,14 @@ public class ShotModel {
         Logger.recordOutput("ShotModel/RawRangeM", d0.getNorm());
         Logger.recordOutput("ShotModel/RobotVxMPS", fieldRelativeSpeeds.vxMetersPerSecond);
         Logger.recordOutput("ShotModel/RobotVyMPS", fieldRelativeSpeeds.vyMetersPerSecond);
+        Logger.recordOutput("ShotModel/RobotFieldVxMPS", fieldRelativeSpeeds.vxMetersPerSecond);
+        Logger.recordOutput("ShotModel/RobotFieldVyMPS", fieldRelativeSpeeds.vyMetersPerSecond);
         Logger.recordOutput("ShotModel/LeadOffsetM",
                 d0.getNorm() - compensatedRange);
+        Logger.recordOutput("ShotModel/RawYawFieldDeg", Math.toDegrees(rawYawFieldRad));
         Logger.recordOutput("ShotModel/YawFieldDeg", Math.toDegrees(yawFieldRad));
+        Logger.recordOutput("ShotModel/VelocityCompYawDeg", Math.toDegrees(velocityCompYawRad));
+        Logger.recordOutput("ShotModel/VelocityCompYawRad", velocityCompYawRad);
 
         return new ShotSetpoint(yaw, hoodDeg, flywheelRpm, tFinal, compensatedRange);
     }
