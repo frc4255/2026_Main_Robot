@@ -9,6 +9,7 @@ import edu.wpi.first.math.geometry.Translation3d;
 import edu.wpi.first.math.util.Units;
 import edu.wpi.first.wpilibj.GenericHID;
 import edu.wpi.first.wpilibj.RobotBase;
+import edu.wpi.first.wpilibj.XboxController;
 import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
@@ -154,10 +155,15 @@ public class RobotContainer {
         configureButtonBindings();
 
         // Auto chooser
-        autoChooser.setDefaultOption("Shoot Preload + Taxi",
-                new frc.robot.autos.ShootPreloadAndTaxi(s_Swerve, supervisor, s_Flywheel, s_Spindexer));
         autoChooser.addOption("Example S-Curve", new exampleAuto(s_Swerve));
         autoChooser.addOption("Do Nothing", new InstantCommand());
+        autoChooser.addOption("Path1", new Path1(s_Swerve, s_Flywheel, s_Spindexer, s_Intake, s_VariableHood, s_Turret, robotState));
+        autoChooser.addOption("Path2", new Path2(s_Swerve, s_Flywheel, s_Spindexer, s_Intake, s_VariableHood, s_Turret, robotState));
+        autoChooser.addOption("Path3", new Path3(s_Swerve, s_Flywheel, s_Spindexer, s_Intake, s_VariableHood, s_Turret, robotState));
+        autoChooser.addOption("Path4", new Path4(s_Swerve, s_Flywheel, s_Spindexer, s_Intake, s_VariableHood, s_Turret, robotState));
+        autoChooser.addOption("Path5", new Path5(s_Swerve, s_Flywheel, s_Spindexer, s_Intake, s_VariableHood, s_Turret, robotState));
+        autoChooser.addOption("Path6", new Path6(s_Swerve, s_Flywheel, s_Spindexer, s_Intake, s_VariableHood, s_Turret, robotState));
+        autoChooser.addOption("Path7", new Path7(s_Swerve, s_Flywheel, s_Spindexer, s_Intake, s_VariableHood, s_Turret, robotState));
         SmartDashboard.putData("Auto Chooser", autoChooser);
     }
 

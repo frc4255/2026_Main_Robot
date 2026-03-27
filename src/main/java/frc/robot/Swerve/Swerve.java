@@ -119,18 +119,24 @@ public class Swerve extends SubsystemBase {
     }
 
     public void followTrajectory(SwerveSample sample) {
-        Pose2d pose = getPose();
+    Pose2d pose = getPose();
 
-        ChassisSpeeds speeds = new ChassisSpeeds(
-            sample.vx + xController.calculate(pose.getX(), sample.x),
-            sample.vy + yController.calculate(pose.getY(), sample.y),
-            sample.omega + headingController.calculate(pose.getRotation().getRadians(), sample.heading));
+    ChassisSpeeds speeds = new ChassisSpeeds(
+        sample.vx + xController.calculate(pose.getX(), sample.x),
+        sample.vy + yController.calculate(pose.getY(), sample.y),
+        sample.omega + headingController.calculate(
+            pose.getRotation().getRadians(), sample.heading));
 
-        Logger.recordOutput("Swerve/TrajectorySample", sample);
-        follow(speeds);
+    Logger.recordOutput("Swerve/TrajectorySample", sample);
 
-        Logger.recordOutput("Swerve/FollowSpeeds", speeds);
-    }
+    SwerveModuleState[] swerveModuleStates =
+        Constants.Swerve.swerveKinematics.toSwerveModuleStates(
+            ChassisSpeeds.fromFieldRelativeSpeeds(speeds, getHeading()));
+    SwerveDriveKinematics.desaturateWheelSpeeds(swerveModuleStates, Constants.Swerve.maxSpeed);
+    io.setModuleStates(swerveModuleStates, false);
+
+    Logger.recordOutput("Swerve/FollowSpeeds", speeds);
+}
 
     public void setModuleStates(SwerveModuleState[] desiredStates) {
         SwerveDriveKinematics.desaturateWheelSpeeds(desiredStates, Constants.Swerve.maxSpeed);

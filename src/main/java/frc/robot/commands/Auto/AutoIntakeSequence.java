@@ -1,27 +1,16 @@
 package frc.robot.commands.Auto;
 
-import java.util.function.BooleanSupplier;
+import edu.wpi.first.wpilibj2.command.InstantCommand;
+import frc.robot.subsystems.Intake.Intake;
+import frc.robot.subsystems.Spindexer.Spindexer;
 
-import edu.wpi.first.wpilibj2.command.SequentialCommandGroup;
-import edu.wpi.first.wpilibj2.command.WaitCommand;
-import edu.wpi.first.wpilibj2.command.WaitUntilCommand;
-import frc.robot.Supervisor;
-import frc.robot.commands.Supervisor.SetSupervisorMode;
+// Starts intake — runs until interrupted (used inside ParallelRaceGroup with follow())
+public class AutoIntakeSequence extends InstantCommand {
 
-/**
- * Autonomous intake helper: enter INTAKING mode, run until a condition is met (time or distance),
- * then return to IDLE.
- */
-public class AutoIntakeSequence extends SequentialCommandGroup {
-    public AutoIntakeSequence(Supervisor supervisor, double timeoutSeconds) {
-        this(supervisor, () -> false, timeoutSeconds);
-    }
-
-    public AutoIntakeSequence(
-            Supervisor supervisor, BooleanSupplier exitCondition, double timeoutSeconds) {
-        super(
-                new SetSupervisorMode(supervisor, Supervisor.Mode.INTAKING),
-                new WaitUntilCommand(exitCondition).withTimeout(timeoutSeconds),
-                new SetSupervisorMode(supervisor, Supervisor.Mode.IDLE));
+    public AutoIntakeSequence(Intake intake, Spindexer spindexer) {
+        super(() -> {
+            intake.extendFull();
+            intake.intakeFuel();
+        }, intake);
     }
 }
