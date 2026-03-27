@@ -63,7 +63,7 @@ public class ShotModel {
             Translation2d leadOffset = new Translation2d(
                     fieldRelativeSpeeds.vxMetersPerSecond * tFlight,
                     fieldRelativeSpeeds.vyMetersPerSecond * tFlight);
-            compensatedRelative = d0.minus(leadOffset);
+            compensatedRelative = d0.plus(leadOffset);
             double compensatedRange = compensatedRelative.getNorm();
             double rpmBoot = rpmTable.get(compensatedRange);
             double hoodBoot = hoodTable.get(compensatedRange);
