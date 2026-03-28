@@ -24,7 +24,7 @@ public class Path6 extends SequentialCommandGroup {
 
             AutoBuilder.follow(p6, drive),
 
-            new ParallelRaceGroup(
+            new ParallelDeadlineGroup(
                 AutoBuilder.follow(p6b, drive),
                 AutoBuilder.intake(supervisor)
             ),

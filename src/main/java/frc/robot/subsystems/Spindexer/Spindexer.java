@@ -135,6 +135,11 @@ public class Spindexer extends SubsystemBase {
             if (Math.abs(testRPS) < 999.0) {
                 setSpindexerVelocityRotPerSec(testRPS);
             }
+            if (isRollerEnabled()) {
+                io.setRollerPercent(Constants.Spindexer.ROLLER_SPEED);
+            } else {
+                io.stopRoller();
+            }
             Logger.recordOutput("Spindexer/TuningMode", true);
         } else {
             Logger.recordOutput("Spindexer/TuningMode", false);
@@ -161,6 +166,7 @@ public class Spindexer extends SubsystemBase {
         Logger.recordOutput("Spindexer/SpindexerVoltage", volts);
         Logger.recordOutput("Spindexer/SpindexerPositionRotations", inputs.spindexerPositionRotations);
         Logger.recordOutput("Spindexer/RollerCurrent", inputs.rollerCurrentAmps);
+        Logger.recordOutput("Spindexer/RollerEnabled", isRollerEnabled());
         Logger.recordOutput("Spindexer/RotateCurrent", inputs.spindexerCurrentAmps);
         Logger.recordOutput("Spindexer/JamState", "DISABLED");
         Logger.recordOutput("Spindexer/IsJammed", false);
@@ -168,5 +174,9 @@ public class Spindexer extends SubsystemBase {
 
     private void setRollerReverse() {
         io.setRollerPercent(-Constants.Spindexer.ROLLER_SPEED);
+    }
+
+    private boolean isRollerEnabled() {
+        return TuningManager.SPINDEXER_ROLLER_ENABLED.get() > 0.5;
     }
 }

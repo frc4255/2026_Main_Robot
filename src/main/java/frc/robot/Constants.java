@@ -332,17 +332,15 @@ public final class Constants {
         public record Entry(double distanceMeters, double hoodDegrees, double flywheelRpm) {}
 
         public static final Entry[] SHOT_LOOKUP = new Entry[] {
-                new Entry(1.25935,       0.0,  2000),
-                new Entry(1.516334,      0.0,  2100),
-                new Entry(1.7567367,     0.0,  2200),
-                new Entry(2.033,         0.0,  2300),
-                new Entry(2.47,          2.5,  2250),
-                new Entry(3.0599,          12,  2500),
-                new Entry(3.506,         4.5,  2500),
-                new Entry(4.01,         20.0,  2450),
-                new Entry(4.50134,      18.0,  2600),
-                new Entry(5.06,         24.0,  3000),
-                new Entry(5.8094137283, 26.0,  3450)
+                new Entry(1,       0.0,  2200),
+                new Entry(1.27148,      0.0,  2300),
+                new Entry(1.51739,     0.0,  2400),
+                new Entry(2.066333,         1,  2500),
+                new Entry(2.48389,          9,  2550),
+                new Entry(2.99642,          13,  2800),
+                new Entry(3.5334,         14,  3000),
+                new Entry(4.0078,         15.0,  3200),
+                new Entry (5.11, 13, 3400),
         };
 
         // TURRET_SETPOINT_OFFSET_DEG and TURRET_HEADING_SIGN removed — the mount offset
