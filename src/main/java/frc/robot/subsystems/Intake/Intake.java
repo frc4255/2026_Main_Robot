@@ -70,6 +70,10 @@ public class Intake extends SubsystemBase {
         io.setRollerVoltage(-TuningManager.INTAKE_ROLLER_VOLTAGE.get());
     }
 
+    public void setRollerDutyCycle(double dutyCycle) {
+        io.setRollerPercent(dutyCycle);
+    }
+
     public void stopRoller() {
         io.stopRoller();
     }
