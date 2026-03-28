@@ -157,13 +157,14 @@ public class RobotContainer {
         // Auto chooser
         autoChooser.addOption("Example S-Curve", new exampleAuto(s_Swerve));
         autoChooser.addOption("Do Nothing", new InstantCommand());
-        autoChooser.addOption("Path1", new Path1(s_Swerve, s_Flywheel, s_Spindexer, s_Intake, s_VariableHood, s_Turret, robotState));
-        autoChooser.addOption("Path2", new Path2(s_Swerve, s_Flywheel, s_Spindexer, s_Intake, s_VariableHood, s_Turret, robotState));
-        autoChooser.addOption("Path3", new Path3(s_Swerve, s_Flywheel, s_Spindexer, s_Intake, s_VariableHood, s_Turret, robotState));
-        autoChooser.addOption("Path4", new Path4(s_Swerve, s_Flywheel, s_Spindexer, s_Intake, s_VariableHood, s_Turret, robotState));
-        autoChooser.addOption("Path5", new Path5(s_Swerve, s_Flywheel, s_Spindexer, s_Intake, s_VariableHood, s_Turret, robotState));
-        autoChooser.addOption("Path6", new Path6(s_Swerve, s_Flywheel, s_Spindexer, s_Intake, s_VariableHood, s_Turret, robotState));
-        autoChooser.addOption("Path7", new Path7(s_Swerve, s_Flywheel, s_Spindexer, s_Intake, s_VariableHood, s_Turret, robotState));
+        autoChooser.addOption("Path1", new Path1(s_Swerve, supervisor, s_Flywheel));
+        autoChooser.addOption("Path2", new Path2(s_Swerve, supervisor, s_Flywheel));
+
+        autoChooser.addOption("Path3", new Path3(s_Swerve, supervisor, s_Flywheel));
+        autoChooser.addOption("Path4", new Path4(s_Swerve, supervisor, s_Flywheel));
+        autoChooser.addOption("Path5", new Path5(s_Swerve, supervisor, s_Flywheel));
+        autoChooser.addOption("Path6", new Path6(s_Swerve, supervisor, s_Flywheel));
+        autoChooser.addOption("Path7", new Path7(s_Swerve, supervisor, s_Flywheel));
         SmartDashboard.putData("Auto Chooser", autoChooser);
     }
 

@@ -3,19 +3,14 @@ package frc.robot.autos;
 import choreo.Choreo;
 import choreo.trajectory.SwerveSample;
 import edu.wpi.first.wpilibj2.command.*;
-import frc.robot.RobotState;
 import frc.robot.Swerve.Swerve;
 import frc.robot.commands.Auto.*;
-import frc.robot.subsystems.Intake.Intake;
 import frc.robot.subsystems.Shooter.Flywheel.Flywheel;
-import frc.robot.subsystems.Shooter.Turret.Turret;
-import frc.robot.subsystems.Shooter.VariableHood.VariableHood;
-import frc.robot.subsystems.Spindexer.Spindexer;
+import frc.robot.Supervisor;
 
 public class Path1 extends SequentialCommandGroup {
 
-    public Path1(Swerve drive, Flywheel flywheel, Spindexer spindexer,
-                 Intake intake, VariableHood hood, Turret turret, RobotState robotState) {
+    public Path1(Swerve drive, Supervisor supervisor, Flywheel flywheel) {
 
         var p1  = Choreo.<SwerveSample>loadTrajectory("P1").get();
         var p1b = Choreo.<SwerveSample>loadTrajectory("P1b").get();
@@ -29,15 +24,15 @@ public class Path1 extends SequentialCommandGroup {
             new InstantCommand(() -> p1.getInitialPose(false).ifPresent(drive::setPose)),
             new WaitCommand(0.1),
 
-            AutoBuilder.shoot(flywheel, spindexer, hood, turret, robotState),
+            AutoBuilder.shoot(supervisor, flywheel),
 
             AutoBuilder.follow(p1, drive),
 
             new ParallelRaceGroup(
                 AutoBuilder.follow(p1b, drive),
-                AutoBuilder.intake(intake, spindexer)
+                AutoBuilder.intake(supervisor)
             ),
-            AutoBuilder.stopIntake(intake, spindexer),
+            AutoBuilder.stopIntake(supervisor),
 
             AutoBuilder.follow(p1c, drive),
             AutoBuilder.follow(p1d, drive),
@@ -45,13 +40,13 @@ public class Path1 extends SequentialCommandGroup {
 
             new ParallelRaceGroup(
                 AutoBuilder.follow(p1f, drive),
-                AutoBuilder.intake(intake, spindexer)
+                AutoBuilder.intake(supervisor)
             ),
-            AutoBuilder.stopIntake(intake, spindexer),
+            AutoBuilder.stopIntake(supervisor),
 
             AutoBuilder.follow(p1g, drive),
 
-            AutoBuilder.shoot(flywheel, spindexer, hood, turret, robotState)
+            AutoBuilder.shoot(supervisor, flywheel)
         );
     }
 }
