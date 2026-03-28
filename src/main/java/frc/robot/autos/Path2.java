@@ -29,7 +29,7 @@ public class Path2 extends SequentialCommandGroup {
             // Cycle 1
             AutoBuilder.follow(p2, drive),
 
-            new ParallelRaceGroup(
+            new ParallelDeadlineGroup(
                 AutoBuilder.follow(p2b, drive),
                 AutoBuilder.intake(intake, spindexer)
             ),
@@ -48,7 +48,7 @@ public class Path2 extends SequentialCommandGroup {
 
             AutoBuilder.follow(p2, drive),
 
-            new ParallelRaceGroup(
+            new ParallelDeadlineGroup(
                 AutoBuilder.follow(p2b, drive),
                 AutoBuilder.intake(intake, spindexer)
             ),

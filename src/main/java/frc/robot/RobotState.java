@@ -9,10 +9,9 @@ import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.math.util.Units;
-import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
+import frc.lib.util.FlippingUtil;
 import frc.robot.subsystems.Shooter.ShooterConstants;
 import frc.robot.tuning.TuningManager;
 import frc.robot.Supervisor.Mode;
@@ -136,23 +135,9 @@ public class RobotState {
                 new double[] {targetYawRad, turretSetFieldRad});
     }
 
-    /**
-     * Mirror a blue-alliance field position to the red side by flipping X across the field center.
-     * Y stays the same (field is symmetric left-to-right about the center line).
-     */
-    private static Translation2d mirrorForRed(Translation2d blueTarget) {
-        return new Translation2d(FieldLayout.FIELD_LENGTH - blueTarget.getX(), blueTarget.getY());
-    }
-
-    /** Returns true if we are on the red alliance. */
-    private static boolean isRedAlliance() {
-        return DriverStation.getAlliance().orElse(Alliance.Blue) == Alliance.Red;
-    }
-
     /** Get the alliance-correct hub target. */
     private Translation2d getAllianceHubTarget() {
-        Translation2d blueTarget = Constants.FieldZones.DEFAULT_HUB_TARGET;
-        return isRedAlliance() ? mirrorForRed(blueTarget) : blueTarget;
+        return FlippingUtil.applyForAlliance(Constants.FieldZones.DEFAULT_HUB_TARGET);
     }
 
     /**
@@ -165,12 +150,8 @@ public class RobotState {
         Translation2d hubCenter = getAllianceHubTarget();
         double occlusionRadius = Constants.FieldZones.HUB_OCCLUSION_RADIUS_METERS;
 
-        Translation2d primary = isRedAlliance()
-                ? mirrorForRed(Constants.FieldZones.SHUTTLE_DEFAULT)
-                : Constants.FieldZones.SHUTTLE_DEFAULT;
-        Translation2d alt = isRedAlliance()
-                ? mirrorForRed(Constants.FieldZones.SHUTTLE_ALT)
-                : Constants.FieldZones.SHUTTLE_ALT;
+        Translation2d primary = FlippingUtil.applyForAlliance(Constants.FieldZones.SHUTTLE_DEFAULT);
+        Translation2d alt = FlippingUtil.applyForAlliance(Constants.FieldZones.SHUTTLE_ALT);
 
         if (!isLineBlockedByHub(robotPos, primary, hubCenter, occlusionRadius)) {
             activeAimTargetName = "SHUTTLE_DEFAULT";
@@ -267,7 +248,7 @@ public class RobotState {
         // Neutral zone (aim shuttle): blue x > threshold, red x < FIELD_LENGTH - threshold.
         double neutralZoneThreshold = Constants.FieldZones.NEUTRAL_ZONE_MAX_X_METERS;
         boolean inAllianceZone;
-        if (isRedAlliance()) {
+        if (FlippingUtil.isRedAlliance()) {
             inAllianceZone = pose.getX() >= (FieldLayout.FIELD_LENGTH - neutralZoneThreshold);
         } else {
             inAllianceZone = pose.getX() <= neutralZoneThreshold;
@@ -550,7 +531,7 @@ public class RobotState {
 
     public boolean isInNeutralZone() {
         double threshold = Constants.FieldZones.NEUTRAL_ZONE_MAX_X_METERS;
-        if (isRedAlliance()) {
+        if (FlippingUtil.isRedAlliance()) {
             // Red alliance zone is the right side (high X); neutral is the left/center portion
             return latestPose.getX() < (FieldLayout.FIELD_LENGTH - threshold);
         }
@@ -561,8 +542,13 @@ public class RobotState {
     /** Returns true when the robot is under the trench run and the hood must be stowed to avoid shearing. */
     public boolean isNearTrench() {
         double x = latestPose.getX();
-        return x >= Constants.FieldZones.TRENCH_MIN_X_METERS
-                && x <= Constants.FieldZones.TRENCH_MAX_X_METERS;
+        double trenchMinX = Constants.FieldZones.TRENCH_MIN_X_METERS;
+        double trenchMaxX = Constants.FieldZones.TRENCH_MAX_X_METERS;
+        if (FlippingUtil.isRedAlliance()) {
+            trenchMinX = FlippingUtil.flipX(Constants.FieldZones.TRENCH_MAX_X_METERS);
+            trenchMaxX = FlippingUtil.flipX(Constants.FieldZones.TRENCH_MIN_X_METERS);
+        }
+        return x >= trenchMinX && x <= trenchMaxX;
     }
 
     public void cycleShuttleOverride() {

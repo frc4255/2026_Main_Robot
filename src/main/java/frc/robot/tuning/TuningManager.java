@@ -185,6 +185,9 @@ public final class TuningManager {
             new TunableNumber("Spindexer/kV", Constants.Spindexer.SPINDEXER_kV);
     public static final TunableNumber SPINDEXER_ROLLER_SPEED =
             new TunableNumber("Spindexer/RollerSpeed", Constants.Spindexer.ROLLER_SPEED);
+    /** 1 = roller commands allowed, 0 = force roller off. */
+    public static final TunableNumber SPINDEXER_ROLLER_ENABLED =
+            new TunableNumber("Spindexer/RollerEnabled", 1.0);
     /** Manually command a spindexer velocity for testing (9999 = disabled). */
     public static final TunableNumber SPINDEXER_TEST_VEL_RPS =
             new TunableNumber("Spindexer/TestVelocityRPS", 9999.0);

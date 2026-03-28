@@ -2,6 +2,7 @@ package frc.robot;
 
 import java.util.function.BooleanSupplier;
 
+import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.TestModeUtil;
@@ -78,6 +79,16 @@ public class Supervisor extends SubsystemBase {
     public void periodic() {
         if (TestModeUtil.isRealTest()) {
             stopAllForTest();
+            return;
+        }
+
+        // During autonomous, path/auto commands own the mechanisms directly.
+        // Bypass Supervisor outputs so it does not fight auto sequences.
+        if (DriverStation.isAutonomousEnabled()) {
+            currentMode = Mode.DONOTHING;
+            robotState.setSupervisorMode(currentMode);
+            resetShootingFeedLatch();
+            Logger.recordOutput("Supervisor/Mode", "AUTO_BYPASS");
             return;
         }
 
