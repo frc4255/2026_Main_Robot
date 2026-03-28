@@ -17,28 +17,30 @@ public class Path7 extends SequentialCommandGroup {
         var p7c = Choreo.<SwerveSample>loadTrajectory("P7c").get();
 
         addCommands(
-            new InstantCommand(() -> p7.getInitialPose(false).ifPresent(drive::setPose)),
+            AutoBuilder.setInitialPose(p7, drive),
             new WaitCommand(0.1),
 
             // Cycle 1
             AutoBuilder.follow(p7, drive),
 
-            new ParallelDeadlineGroup(
+            new ParallelRaceGroup(
                 AutoBuilder.follow(p7b, drive),
                 AutoBuilder.intake(supervisor)
             ),
             AutoBuilder.stopIntake(supervisor),
 
             AutoBuilder.follow(p7c, drive),
+            new WaitCommand(1),
             AutoBuilder.shoot(supervisor, flywheel),
+            
 
             // Cycle 2
-            new InstantCommand(() -> p7.getInitialPose(false).ifPresent(drive::setPose)),
+            AutoBuilder.setInitialPose(p7, drive),
             new WaitCommand(0.1),
 
             AutoBuilder.follow(p7, drive),
 
-            new ParallelDeadlineGroup(
+            new ParallelRaceGroup(
                 AutoBuilder.follow(p7b, drive),
                 AutoBuilder.intake(supervisor)
             ),
