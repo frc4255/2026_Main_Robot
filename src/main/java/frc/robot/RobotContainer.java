@@ -159,7 +159,6 @@ public class RobotContainer {
         autoChooser.addOption("Do Nothing", new InstantCommand());
         autoChooser.addOption("Path1", new Path1(s_Swerve, supervisor, s_Flywheel));
         autoChooser.addOption("Path2", new Path2(s_Swerve, supervisor, s_Flywheel));
-
         autoChooser.addOption("Path3", new Path3(s_Swerve, supervisor, s_Flywheel));
         autoChooser.addOption("Path4", new Path4(s_Swerve, supervisor, s_Flywheel));
         autoChooser.addOption("Path5", new Path5(s_Swerve, supervisor, s_Flywheel));
@@ -187,6 +186,14 @@ public class RobotContainer {
          * directly via suppliers — no command bindings needed for those.
          */
         zeroGyro.onTrue(new InstantCommand(() -> s_Swerve.zeroHeading()));
+
+        // Intake roller open-loop control on driver triggers
+        rightTriggerPressed.whileTrue(
+                new InstantCommand(() -> s_Intake.setRollerDutyCycle(0.5), s_Intake))
+                .onFalse(new InstantCommand(() -> s_Intake.stopRoller(), s_Intake));
+        leftTriggerPressed.whileTrue(
+                new InstantCommand(() -> s_Intake.setRollerDutyCycle(-0.5), s_Intake))
+                .onFalse(new InstantCommand(() -> s_Intake.stopRoller(), s_Intake));
 
         // Test controller bindings (port 1) for manual overrides and debugging
         configureTestBindings();

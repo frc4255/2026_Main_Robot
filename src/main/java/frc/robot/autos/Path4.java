@@ -21,7 +21,7 @@ public class Path4 extends SequentialCommandGroup {
         var p4g = Choreo.<SwerveSample>loadTrajectory("P4g").get();
 
         addCommands(
-            AutoBuilder.setInitialPose(p4, drive),
+            new InstantCommand(() -> p4.getInitialPose(false).ifPresent(drive::setPose)),
             new WaitCommand(0.1),
 
             AutoBuilder.follow(p4, drive),
