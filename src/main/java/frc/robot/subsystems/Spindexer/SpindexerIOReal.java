@@ -26,7 +26,7 @@ public class SpindexerIOReal implements SpindexerIO {
         spindexerMotor.getConfigurator().apply(spindexerConfig);
 
         rollerMotor.setNeutralMode(NeutralModeValue.Coast);
-        spindexerMotor.setNeutralMode(NeutralModeValue.Brake);
+        spindexerMotor.setNeutralMode(NeutralModeValue.Coast);
     }
 
     @Override

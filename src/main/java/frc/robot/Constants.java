@@ -236,16 +236,16 @@ public final class Constants {
         public static final double EXTENSION_MAX_VELOCITY_METERS_PER_SEC = 2; //TODO TUNE
         public static final double EXTENSION_MAX_ACCELERATION_METERS_PER_SEC_SQ = 0.8; //TODO TUNE
         public static final double POSITION_TOLERANCE_METERS = .01 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
-        public static final double AGITATE_AMPLITUDE_METERS = 0.15;
+        public static final double AGITATE_AMPLITUDE_METERS = 0.25;
         public static final double AGITATE_PERIOD_SEC = 0.75;
         /** Oscillation amplitude used while stow-agitating. */
-        public static final double STOW_AGITATE_AMPLITUDE_METERS = 0.075;
+        public static final double STOW_AGITATE_AMPLITUDE_METERS = 0.125;
         /** Oscillation period used while stow-agitating. */
         public static final double STOW_AGITATE_PERIOD_SEC = 0.75;
         /** Nominal inward retract speed while stow-agitating. */
-        public static final double STOW_AGITATE_RETRACT_SPEED_MPS = 0.10;
+        public static final double STOW_AGITATE_RETRACT_SPEED_MPS = 0.15;
         /** Minimum extension allowed while stow-agitating (keeps intake from fully stowing). */
-        public static final double STOW_AGITATE_MIN_EXTENSION_METERS = 0.05;
+        public static final double STOW_AGITATE_MIN_EXTENSION_METERS = 0.125;
         /** Delay after shooter feed starts before stow-agitation begins. */
         public static final double STOW_AGITATE_START_DELAY_SEC = 0.20;
         public static final double SPINDEXER_SAFETY_THRESHOLD = 0.2;
