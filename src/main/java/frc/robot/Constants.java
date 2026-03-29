@@ -214,10 +214,12 @@ public final class Constants {
         public static final int INTAKE_ENCODER_ID = 12; // TODO set this to the real CANcoder ID
         public static final SensorDirectionValue EXTENSION_ENCODER_SENSOR_DIRECTION =
                 SensorDirectionValue.CounterClockwise_Positive; // TODO flip if extension sign is reversed
+
+        public static final double ENCODER_OFFSET = 0; //TODO tune 
         /** Intake stowed rack position in meters. */
         public static final double STOW_POSITION_METERS = 0.0; // TODO tune
         /** Intake deployed rack position in meters. */
-        public static final double DEPLOY_POSITION_METERS = 0.355; // TODO tune
+        public static final double DEPLOY_POSITION_METERS = 0.289; // TODO tune
         /** Pinion pitch diameter used to convert pinion rotations into rack travel. */
         public static final double PINION_PITCH_DIAMETER_METERS = Units.inchesToMeters(1.0); // TODO tune
         /** Motor-to-pinion reduction, only used where motor rotations are still needed. */
@@ -227,7 +229,7 @@ public final class Constants {
         /** Linear rack travel for one motor rotation. */
         public static final double RACK_METERS_PER_MOTOR_ROTATION =
                 RACK_METERS_PER_PINION_ROTATION * PINION_ROTATIONS_PER_MOTOR_ROTATION;
-        public static final double EXTENSION_kP = 11;
+        public static final double EXTENSION_kP = 7;
         public static final double EXTENSION_kI = 0;
         public static final double EXTENSION_kD = 0; // TODO tune
         /** Extension feedforward gains use motor rotations/sec units (not meters/sec). */
