@@ -229,6 +229,8 @@ public final class Constants {
         public static final double EXTENSION_kS = 0; //TODO TUNE
         public static final double EXTENSION_kV = 0.3; 
         public static final double EXTENSION_kA = 0.0;
+        /** Max open-loop voltage used for manual trigger control of extension. */
+        public static final double MANUAL_EXTENSION_MAX_VOLTAGE = 6.0; // TODO tune
         /** Open-loop intake roller voltage command (volts). */
         public static final double ROLLER_VOLTAGE = 12.0; // TODO tune
         /** Talon voltage ramp period (seconds) for intake extension motor commands. */
