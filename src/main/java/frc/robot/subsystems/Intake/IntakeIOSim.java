@@ -3,6 +3,7 @@ package frc.robot.subsystems.Intake;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.wpilibj.RobotController;
 import edu.wpi.first.wpilibj.Timer;
+import frc.robot.Constants;
 import frc.robot.sim.SimConstants;
 
 /**
@@ -43,6 +44,14 @@ public class IntakeIOSim implements IntakeIO {
                 extensionPositionMeters,
                 SimConstants.IntakeSim.MIN_EXTENSION_METERS,
                 SimConstants.IntakeSim.MAX_EXTENSION_METERS);
+        double extensionPositionRotations =
+                extensionPositionMeters / Constants.Intake.RACK_METERS_PER_PINION_ROTATION;
+        double extensionVelocityRotPerSec =
+                extensionVelocityMetersPerSec / Constants.Intake.RACK_METERS_PER_PINION_ROTATION;
+        double extensionAbsolutePositionRotations = extensionPositionRotations % 1.0;
+        if (extensionAbsolutePositionRotations < 0.0) {
+            extensionAbsolutePositionRotations += 1.0;
+        }
 
         // Roller dynamics
         double rollerAccel = (rollerAppliedVolts / RobotController.getBatteryVoltage()) * SimConstants.IntakeSim.ROLLER_MAX_ACCEL_ROT_PER_SEC2
@@ -50,6 +59,9 @@ public class IntakeIOSim implements IntakeIO {
         rollerVelRotPerSec += rollerAccel * dt;
         rollerVelRotPerSec = MathUtil.clamp(rollerVelRotPerSec, -SimConstants.IntakeSim.ROLLER_MAX_VEL_ROT_PER_SEC, SimConstants.IntakeSim.ROLLER_MAX_VEL_ROT_PER_SEC);
 
+        inputs.extensionPositionRotations = extensionPositionRotations;
+        inputs.extensionVelocityRotPerSec = extensionVelocityRotPerSec;
+        inputs.extensionAbsolutePositionRotations = extensionAbsolutePositionRotations;
         inputs.extensionPositionMeters = extensionPositionMeters;
         inputs.extensionVelocityMetersPerSec = extensionVelocityMetersPerSec;
         inputs.extensionAppliedVolts = extensionAppliedVolts;

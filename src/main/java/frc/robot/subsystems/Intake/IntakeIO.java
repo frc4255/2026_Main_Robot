@@ -5,6 +5,9 @@ import org.littletonrobotics.junction.AutoLog;
 public interface IntakeIO {
     @AutoLog
     class IntakeInputs {
+        public double extensionPositionRotations;
+        public double extensionVelocityRotPerSec;
+        public double extensionAbsolutePositionRotations;
         public double extensionPositionMeters;
         public double extensionVelocityMetersPerSec;
         public double extensionAppliedVolts;

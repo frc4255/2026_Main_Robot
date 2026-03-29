@@ -37,15 +37,21 @@ public class IntakeIOReal implements IntakeIO {
 
         rollerMotor.setNeutralMode(NeutralModeValue.Coast);
         extensionMotor.setNeutralMode(NeutralModeValue.Coast);
-        extensionEncoder.setPosition(0.0);
+        if (Constants.Intake.RESET_EXTENSION_ENCODER_ON_BOOT) {
+            extensionEncoder.setPosition(0.0);
+        }
     }
 
     @Override
     public void updateInputs(IntakeInputs inputs) {
-        inputs.extensionPositionMeters =
-                pinionRotationsToRackMeters(extensionEncoder.getPosition().getValueAsDouble());
+        double extensionPositionRotations = extensionEncoder.getPosition().getValueAsDouble();
+        double extensionVelocityRotPerSec = extensionEncoder.getVelocity().getValueAsDouble();
+        inputs.extensionPositionRotations = extensionPositionRotations;
+        inputs.extensionVelocityRotPerSec = extensionVelocityRotPerSec;
+        inputs.extensionAbsolutePositionRotations = extensionEncoder.getAbsolutePosition().getValueAsDouble();
+        inputs.extensionPositionMeters = pinionRotationsToRackMeters(extensionPositionRotations);
         inputs.extensionVelocityMetersPerSec =
-                pinionRotationsPerSecondToRackMetersPerSecond(extensionEncoder.getVelocity().getValueAsDouble());
+                pinionRotationsPerSecondToRackMetersPerSecond(extensionVelocityRotPerSec);
         inputs.extensionAppliedVolts = extensionMotor.getMotorVoltage().getValueAsDouble();
         inputs.extensionCurrentAmps = extensionMotor.getStatorCurrent().getValueAsDouble();
 

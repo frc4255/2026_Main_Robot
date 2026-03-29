@@ -213,9 +213,12 @@ public final class Constants {
         public static final int INTAKE_MOTOR_ID_1 = 11;
         public static final int INTAKE_ENCODER_ID = 12; // TODO set this to the real CANcoder ID
         public static final SensorDirectionValue EXTENSION_ENCODER_SENSOR_DIRECTION =
-                SensorDirectionValue.CounterClockwise_Positive; // TODO flip if extension sign is reversed
-
-        public static final double ENCODER_OFFSET = 0; //TODO tune 
+                SensorDirectionValue.Clockwise_Positive; // Set so extension increases positive when deploying
+        /**
+         * If true, force the intake extension sensor to 0.0 rotations at startup.
+         * Keep false when using a relative-throughbore strategy to avoid hidden boot re-zeros.
+         */
+        public static final boolean RESET_EXTENSION_ENCODER_ON_BOOT = false;
         /** Intake stowed rack position in meters. */
         public static final double STOW_POSITION_METERS = 0.0; // TODO tune
         /** Intake deployed rack position in meters. */
