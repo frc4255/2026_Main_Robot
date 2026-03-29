@@ -39,7 +39,7 @@ public class AutoBuilder {
         boolean isRed = DriverStation.getAlliance().orElse(Alliance.Blue) == Alliance.Red;
         traj.getInitialPose(isRed).ifPresent(drive::setPose);
     });
-    }
+}
     
     public static Command shoot(Supervisor supervisor, Flywheel flywheel) {
         return new AutoShootSequence(supervisor, flywheel, DEFAULT_SHOOT_TIME);
