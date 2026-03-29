@@ -30,6 +30,7 @@ public class Intake extends SubsystemBase {
     private double extensionPositionToleranceMeters = Constants.Intake.POSITION_TOLERANCE_METERS;
 
     private double extensionGoalMeters;
+    private double extensionRequestedGoalMeters;
     private double previousExtensionSetpointTimestampSec = Timer.getFPGATimestamp();
     private double agitateStartTime = Timer.getFPGATimestamp();
     private double stowAgitateStartTimeSec = Timer.getFPGATimestamp();
@@ -51,6 +52,7 @@ public class Intake extends SubsystemBase {
 
         io.updateInputs(inputs);
         extensionGoalMeters = inputs.extensionPositionMeters;
+        extensionRequestedGoalMeters = extensionGoalMeters;
         extensionProfileCurrent = new TrapezoidProfile.State(extensionGoalMeters, 0.0);
         extensionProfileGoal = new TrapezoidProfile.State(extensionGoalMeters, 0.0);
         extensionPID.reset();
@@ -59,7 +61,7 @@ public class Intake extends SubsystemBase {
     }
 
     public void setExtensionPosition(double request) {
-        resetExtensionPositionMeters(request);
+        setExtensionGoal(request);
     }
 
     public void intakeFuel() {
@@ -105,8 +107,9 @@ public class Intake extends SubsystemBase {
                     getExtensionMeters(),
                     inputs.extensionVelocityMetersPerSec);
         }
-        extensionGoalMeters = positionMeters;
-        extensionProfileGoal = new TrapezoidProfile.State(positionMeters, 0.0);
+        extensionRequestedGoalMeters = positionMeters;
+        extensionGoalMeters = clampExtensionMeters(positionMeters);
+        extensionProfileGoal = new TrapezoidProfile.State(extensionGoalMeters, 0.0);
         extensionControlMode = ExtensionControlMode.PROFILED;
     }
 
@@ -116,14 +119,16 @@ public class Intake extends SubsystemBase {
     }
 
     public void resetExtensionPositionMeters(double positionMeters) {
-        extensionGoalMeters = positionMeters;
-        extensionProfileCurrent = new TrapezoidProfile.State(positionMeters, 0.0);
-        extensionProfileGoal = new TrapezoidProfile.State(positionMeters, 0.0);
+        double clampedPositionMeters = clampExtensionMeters(positionMeters);
+        extensionRequestedGoalMeters = clampedPositionMeters;
+        extensionGoalMeters = clampedPositionMeters;
+        extensionProfileCurrent = new TrapezoidProfile.State(clampedPositionMeters, 0.0);
+        extensionProfileGoal = new TrapezoidProfile.State(clampedPositionMeters, 0.0);
         extensionControlMode = ExtensionControlMode.PROFILED;
         extensionOpenLoopVolts = 0.0;
         extensionPID.reset();
         previousExtensionSetpointTimestampSec = Timer.getFPGATimestamp();
-        io.resetExtensionPositionMeters(positionMeters);
+        io.resetExtensionPositionMeters(clampedPositionMeters);
     }
 
     public void zeroExtensionPosition() {
@@ -226,6 +231,14 @@ public class Intake extends SubsystemBase {
         }
     }
 
+    private double clampExtensionMeters(double extensionMeters) {
+        double minExtensionMeters =
+                Math.min(Constants.Intake.STOW_POSITION_METERS, Constants.Intake.DEPLOY_POSITION_METERS);
+        double maxExtensionMeters =
+                Math.max(Constants.Intake.STOW_POSITION_METERS, Constants.Intake.DEPLOY_POSITION_METERS);
+        return MathUtil.clamp(extensionMeters, minExtensionMeters, maxExtensionMeters);
+    }
+
     @Override
     public void periodic() {
         if (TestModeUtil.isRealTest()) {
@@ -245,12 +258,20 @@ public class Intake extends SubsystemBase {
         // Tuning mode: dashboard position overrides supervisor
         if (TuningManager.isTuningMode()) {
             double testPos = TuningManager.INTAKE_TEST_POSITION_METERS.get();
-            if (Math.abs(testPos) < 999.0) {
+            double minExtensionMeters =
+                    Math.min(Constants.Intake.STOW_POSITION_METERS, Constants.Intake.DEPLOY_POSITION_METERS);
+            double maxExtensionMeters =
+                    Math.max(Constants.Intake.STOW_POSITION_METERS, Constants.Intake.DEPLOY_POSITION_METERS);
+            boolean intakeTestPositionOverrideActive =
+                    testPos >= minExtensionMeters && testPos <= maxExtensionMeters;
+            if (intakeTestPositionOverrideActive) {
                 setExtensionGoal(testPos);
             }
+            Logger.recordOutput("Intake/TuningTestPositionOverrideActive", intakeTestPositionOverrideActive);
             Logger.recordOutput("Intake/TuningMode", true);
         } else {
             Logger.recordOutput("Intake/TuningMode", false);
+            Logger.recordOutput("Intake/TuningTestPositionOverrideActive", false);
         }
 
         double nowSec = Timer.getFPGATimestamp();
@@ -304,6 +325,7 @@ public class Intake extends SubsystemBase {
         io.setExtensionVoltage(extensionCommandVolts);
 
         Logger.recordOutput("Intake/ExtensionPositionMeters", getExtensionMeters());
+        Logger.recordOutput("Intake/ExtensionRequestedGoalMeters", extensionRequestedGoalMeters);
         Logger.recordOutput("Intake/ExtensionGoalMeters", extensionGoalMeters);
         Logger.recordOutput("Intake/ExtensionErrorMeters", extensionGoalMeters - getExtensionMeters());
         Logger.recordOutput("Intake/ExtensionSetpointPositionMeters", setpointPositionMeters);

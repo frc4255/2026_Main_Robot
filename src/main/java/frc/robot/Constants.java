@@ -213,11 +213,16 @@ public final class Constants {
         public static final int INTAKE_MOTOR_ID_1 = 11;
         public static final int INTAKE_ENCODER_ID = 12; // TODO set this to the real CANcoder ID
         public static final SensorDirectionValue EXTENSION_ENCODER_SENSOR_DIRECTION =
-                SensorDirectionValue.CounterClockwise_Positive; // TODO flip if extension sign is reversed
+                SensorDirectionValue.Clockwise_Positive; // Set so extension increases positive when deploying
+        /**
+         * If true, force the intake extension sensor to 0.0 rotations at startup.
+         * Keep false when using a relative-throughbore strategy to avoid hidden boot re-zeros.
+         */
+        public static final boolean RESET_EXTENSION_ENCODER_ON_BOOT = false;
         /** Intake stowed rack position in meters. */
         public static final double STOW_POSITION_METERS = 0.0; // TODO tune
         /** Intake deployed rack position in meters. */
-        public static final double DEPLOY_POSITION_METERS = 0.355; // TODO tune
+        public static final double DEPLOY_POSITION_METERS = 0.289; // TODO tune
         /** Pinion pitch diameter used to convert pinion rotations into rack travel. */
         public static final double PINION_PITCH_DIAMETER_METERS = Units.inchesToMeters(1.0); // TODO tune
         /** Motor-to-pinion reduction, only used where motor rotations are still needed. */
