@@ -82,6 +82,14 @@ public class Supervisor extends SubsystemBase {
             return;
         }
 
+        if (DriverStation.isDisabled()) {
+            currentMode = Mode.DONOTHING;
+            robotState.setSupervisorMode(currentMode);
+            resetShootingFeedLatch();
+            Logger.recordOutput("Supervisor/Mode", "DISABLED");
+            return;
+        }
+
         // During autonomous, path/auto commands own the mechanisms directly.
         // Bypass Supervisor outputs so it does not fight auto sequences.
         if (DriverStation.isAutonomousEnabled()) {

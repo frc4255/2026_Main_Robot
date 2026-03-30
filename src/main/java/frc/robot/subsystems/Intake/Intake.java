@@ -3,6 +3,7 @@ package frc.robot.subsystems.Intake;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.trajectory.TrapezoidProfile;
+import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
@@ -266,8 +267,34 @@ public class Intake extends SubsystemBase {
             return;
         }
 
+        if (DriverStation.isDisabled()) {
+            io.updateInputs(inputs);
+            Logger.processInputs("Intake", inputs);
+
+            // Keep internal profile state synchronized to reality while disabled.
+            // This prevents "virtual" profile progress when motors are not allowed to move.
+            extensionControlMode = ExtensionControlMode.PROFILED;
+            extensionOpenLoopVolts = 0.0;
+            extensionProfileCurrent = new TrapezoidProfile.State(
+                    getExtensionMeters(),
+                    inputs.extensionVelocityMetersPerSec);
+            extensionRequestedGoalMeters = extensionProfileCurrent.position;
+            extensionGoalMeters = extensionProfileCurrent.position;
+            extensionProfileGoal = new TrapezoidProfile.State(extensionGoalMeters, 0.0);
+            extensionPID.reset();
+            previousExtensionSetpointTimestampSec = Timer.getFPGATimestamp();
+
+            io.setExtensionVoltage(0.0);
+            io.stopRoller();
+            Logger.recordOutput("Intake/DisabledHold", true);
+            Logger.recordOutput("Intake/ExtensionCommandVolts", 0.0);
+            Logger.recordOutput("Intake/ExtensionControlMode", extensionControlMode.toString());
+            return;
+        }
+
         io.updateInputs(inputs);
         Logger.processInputs("Intake", inputs);
+        Logger.recordOutput("Intake/DisabledHold", false);
         updateGainsFromDashboard();
 
         // Tuning mode: dashboard position overrides supervisor
