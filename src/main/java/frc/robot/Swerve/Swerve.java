@@ -241,7 +241,7 @@ public class Swerve extends SubsystemBase {
                 new double[] {
                     fusedPose.getX(),
                     fusedPose.getY(),
-                    fusedPose.getRotation().getDegrees()
+                    odometryOnlyPose.getRotation().getDegrees()
                 });
         SmartDashboard.putNumberArray(
                 "Swerve Pose Estimation",

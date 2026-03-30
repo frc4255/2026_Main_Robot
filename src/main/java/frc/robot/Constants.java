@@ -232,12 +232,12 @@ public final class Constants {
         /** Linear rack travel for one motor rotation. */
         public static final double RACK_METERS_PER_MOTOR_ROTATION =
                 RACK_METERS_PER_PINION_ROTATION * PINION_ROTATIONS_PER_MOTOR_ROTATION;
-        public static final double EXTENSION_kP = 7;
+        public static final double EXTENSION_kP = 11;
         public static final double EXTENSION_kI = 0;
         public static final double EXTENSION_kD = 0; // TODO tune
         /** Extension feedforward gains use motor rotations/sec units (not meters/sec). */
         public static final double EXTENSION_kS = 0; //TODO TUNE
-        public static final double EXTENSION_kV = 0.3; 
+        public static final double EXTENSION_kV = 0.5; 
         public static final double EXTENSION_kA = 0.0;
         /** Max open-loop voltage used for manual trigger control of extension. */
         public static final double MANUAL_EXTENSION_MAX_VOLTAGE = 6.0; // TODO tune
