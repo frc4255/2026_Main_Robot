@@ -59,6 +59,12 @@ public final class TuningManager {
      */
     public static final TunableNumber FLYWHEEL_USE_SHOT_MODEL =
             new TunableNumber("Flywheel/UseShotModel", 0.0);
+    /**
+     * Master toggle for vector-addition shoot-on-the-fly compensation.
+     * 1 = use VectorAdditionShootOnTheFly outputs for yaw/RPM, 0 = keep legacy ShotModel-only output.
+     */
+    public static final TunableNumber SHOOT_USE_VECTOR_ADDITION_COMPENSATION =
+            new TunableNumber("Shot/UseVectorAdditionCompensation", 1.0);
 
     // ────────────────────────── TURRET ──────────────────────────
     public static final TunableNumber TURRET_kP =

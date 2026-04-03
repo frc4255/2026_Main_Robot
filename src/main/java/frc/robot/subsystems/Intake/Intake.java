@@ -3,6 +3,7 @@ package frc.robot.subsystems.Intake;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.trajectory.TrapezoidProfile;
+import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
@@ -30,6 +31,7 @@ public class Intake extends SubsystemBase {
     private double extensionPositionToleranceMeters = Constants.Intake.POSITION_TOLERANCE_METERS;
 
     private double extensionGoalMeters;
+    private double extensionRequestedGoalMeters;
     private double previousExtensionSetpointTimestampSec = Timer.getFPGATimestamp();
     private double agitateStartTime = Timer.getFPGATimestamp();
     private double stowAgitateStartTimeSec = Timer.getFPGATimestamp();
@@ -51,6 +53,7 @@ public class Intake extends SubsystemBase {
 
         io.updateInputs(inputs);
         extensionGoalMeters = inputs.extensionPositionMeters;
+        extensionRequestedGoalMeters = extensionGoalMeters;
         extensionProfileCurrent = new TrapezoidProfile.State(extensionGoalMeters, 0.0);
         extensionProfileGoal = new TrapezoidProfile.State(extensionGoalMeters, 0.0);
         extensionPID.reset();
@@ -59,7 +62,7 @@ public class Intake extends SubsystemBase {
     }
 
     public void setExtensionPosition(double request) {
-        resetExtensionPositionMeters(request);
+        setExtensionGoal(request);
     }
 
     public void intakeFuel() {
@@ -109,25 +112,38 @@ public class Intake extends SubsystemBase {
                     getExtensionMeters(),
                     inputs.extensionVelocityMetersPerSec);
         }
-        extensionGoalMeters = positionMeters;
-        extensionProfileGoal = new TrapezoidProfile.State(positionMeters, 0.0);
+        extensionRequestedGoalMeters = positionMeters;
+        extensionGoalMeters = clampExtensionMeters(positionMeters);
+        extensionProfileGoal = new TrapezoidProfile.State(extensionGoalMeters, 0.0);
         extensionControlMode = ExtensionControlMode.PROFILED;
     }
 
     public void setExtensionVoltage(double volts) {
         extensionOpenLoopVolts = MathUtil.clamp(volts, -12.0, 12.0);
-        extensionControlMode = ExtensionControlMode.OPEN_LOOP;
+        // Keep the extension loop in profiled mode and treat this as a manual bias.
+        // This lets open-loop and PID/feedforward run together.
+        if (Math.abs(extensionOpenLoopVolts) > 1e-6) {
+            extensionProfileCurrent = new TrapezoidProfile.State(
+                    getExtensionMeters(),
+                    inputs.extensionVelocityMetersPerSec);
+            extensionProfileGoal = new TrapezoidProfile.State(extensionProfileCurrent.position, 0.0);
+            extensionRequestedGoalMeters = extensionProfileGoal.position;
+            extensionGoalMeters = extensionProfileGoal.position;
+        }
+        extensionControlMode = ExtensionControlMode.PROFILED;
     }
 
     public void resetExtensionPositionMeters(double positionMeters) {
-        extensionGoalMeters = positionMeters;
-        extensionProfileCurrent = new TrapezoidProfile.State(positionMeters, 0.0);
-        extensionProfileGoal = new TrapezoidProfile.State(positionMeters, 0.0);
+        double clampedPositionMeters = clampExtensionMeters(positionMeters);
+        extensionRequestedGoalMeters = clampedPositionMeters;
+        extensionGoalMeters = clampedPositionMeters;
+        extensionProfileCurrent = new TrapezoidProfile.State(clampedPositionMeters, 0.0);
+        extensionProfileGoal = new TrapezoidProfile.State(clampedPositionMeters, 0.0);
         extensionControlMode = ExtensionControlMode.PROFILED;
         extensionOpenLoopVolts = 0.0;
         extensionPID.reset();
         previousExtensionSetpointTimestampSec = Timer.getFPGATimestamp();
-        io.resetExtensionPositionMeters(positionMeters);
+        io.resetExtensionPositionMeters(clampedPositionMeters);
     }
 
     public void zeroExtensionPosition() {
@@ -136,6 +152,7 @@ public class Intake extends SubsystemBase {
 
     public boolean atExtensionGoal() {
         if (extensionControlMode != ExtensionControlMode.PROFILED) return false;
+        if (Math.abs(extensionOpenLoopVolts) > 1e-6) return false;
         return Math.abs(extensionGoalMeters - getExtensionMeters()) <= extensionPositionToleranceMeters
                 && Math.abs(extensionProfileCurrent.velocity) < 1e-3;
     }
@@ -230,6 +247,14 @@ public class Intake extends SubsystemBase {
         }
     }
 
+    private double clampExtensionMeters(double extensionMeters) {
+        double minExtensionMeters =
+                Math.min(Constants.Intake.STOW_POSITION_METERS, Constants.Intake.DEPLOY_POSITION_METERS);
+        double maxExtensionMeters =
+                Math.max(Constants.Intake.STOW_POSITION_METERS, Constants.Intake.DEPLOY_POSITION_METERS);
+        return MathUtil.clamp(extensionMeters, minExtensionMeters, maxExtensionMeters);
+    }
+
     @Override
     public void periodic() {
         if (TestModeUtil.isRealTest()) {
@@ -242,19 +267,53 @@ public class Intake extends SubsystemBase {
             return;
         }
 
+        if (DriverStation.isDisabled()) {
+            io.updateInputs(inputs);
+            Logger.processInputs("Intake", inputs);
+
+            // Keep internal profile state synchronized to reality while disabled.
+            // This prevents "virtual" profile progress when motors are not allowed to move.
+            extensionControlMode = ExtensionControlMode.PROFILED;
+            extensionOpenLoopVolts = 0.0;
+            extensionProfileCurrent = new TrapezoidProfile.State(
+                    getExtensionMeters(),
+                    inputs.extensionVelocityMetersPerSec);
+            extensionRequestedGoalMeters = extensionProfileCurrent.position;
+            extensionGoalMeters = extensionProfileCurrent.position;
+            extensionProfileGoal = new TrapezoidProfile.State(extensionGoalMeters, 0.0);
+            extensionPID.reset();
+            previousExtensionSetpointTimestampSec = Timer.getFPGATimestamp();
+
+            io.setExtensionVoltage(0.0);
+            io.stopRoller();
+            Logger.recordOutput("Intake/DisabledHold", true);
+            Logger.recordOutput("Intake/ExtensionCommandVolts", 0.0);
+            Logger.recordOutput("Intake/ExtensionControlMode", extensionControlMode.toString());
+            return;
+        }
+
         io.updateInputs(inputs);
         Logger.processInputs("Intake", inputs);
+        Logger.recordOutput("Intake/DisabledHold", false);
         updateGainsFromDashboard();
 
         // Tuning mode: dashboard position overrides supervisor
         if (TuningManager.isTuningMode()) {
             double testPos = TuningManager.INTAKE_TEST_POSITION_METERS.get();
-            if (Math.abs(testPos) < 999.0) {
+            double minExtensionMeters =
+                    Math.min(Constants.Intake.STOW_POSITION_METERS, Constants.Intake.DEPLOY_POSITION_METERS);
+            double maxExtensionMeters =
+                    Math.max(Constants.Intake.STOW_POSITION_METERS, Constants.Intake.DEPLOY_POSITION_METERS);
+            boolean intakeTestPositionOverrideActive =
+                    testPos >= minExtensionMeters && testPos <= maxExtensionMeters;
+            if (intakeTestPositionOverrideActive) {
                 setExtensionGoal(testPos);
             }
+            Logger.recordOutput("Intake/TuningTestPositionOverrideActive", intakeTestPositionOverrideActive);
             Logger.recordOutput("Intake/TuningMode", true);
         } else {
             Logger.recordOutput("Intake/TuningMode", false);
+            Logger.recordOutput("Intake/TuningTestPositionOverrideActive", false);
         }
 
         double nowSec = Timer.getFPGATimestamp();
@@ -270,44 +329,42 @@ public class Intake extends SubsystemBase {
         double extensionFfKvOutput = 0.0;
         double extensionFfKaOutput = 0.0;
         double extensionFfOutput = 0.0;
+        double extensionOpenLoopComponentVolts = MathUtil.clamp(extensionOpenLoopVolts, -12.0, 12.0);
         double extensionCommandVolts;
 
-        if (extensionControlMode == ExtensionControlMode.PROFILED) {
-            TrapezoidProfile.State previousProfileState = extensionProfileCurrent;
-            extensionProfileCurrent = extensionProfile.calculate(dtSec, extensionProfileCurrent, extensionProfileGoal);
-            setpointPositionMeters = extensionProfileCurrent.position;
-            currentSetpointVelocityMetersPerSec = extensionProfileCurrent.velocity;
-            setpointAccelerationMetersPerSecSq =
-                    (currentSetpointVelocityMetersPerSec - previousProfileState.velocity) / dtSec;
+        // Always run the profiled controller; optional manual bias is summed into the output.
+        extensionControlMode = ExtensionControlMode.PROFILED;
+        TrapezoidProfile.State previousProfileState = extensionProfileCurrent;
+        extensionProfileCurrent = extensionProfile.calculate(dtSec, extensionProfileCurrent, extensionProfileGoal);
+        setpointPositionMeters = extensionProfileCurrent.position;
+        currentSetpointVelocityMetersPerSec = extensionProfileCurrent.velocity;
+        setpointAccelerationMetersPerSecSq =
+                (currentSetpointVelocityMetersPerSec - previousProfileState.velocity) / dtSec;
 
-            extensionPidOutput = extensionPID.calculate(getExtensionMeters(), setpointPositionMeters);
+        extensionPidOutput = extensionPID.calculate(getExtensionMeters(), setpointPositionMeters);
 
-            // Tune kV/kA in motor RPS units so values are in the same range as other mechanisms.
-            double velocityMotorRps =
-                    currentSetpointVelocityMetersPerSec / Constants.Intake.RACK_METERS_PER_MOTOR_ROTATION;
-            double accelerationMotorRpsSq =
-                    setpointAccelerationMetersPerSecSq / Constants.Intake.RACK_METERS_PER_MOTOR_ROTATION;
-            double kS = TuningManager.INTAKE_EXT_kS.get();
-            double kV = TuningManager.INTAKE_EXT_kV.get();
-            double kA = TuningManager.INTAKE_EXT_kA.get();
-            extensionFfKsOutput = kS * Math.signum(velocityMotorRps);
-            extensionFfKvOutput = kV * velocityMotorRps;
-            extensionFfKaOutput = kA * accelerationMotorRpsSq;
-            extensionFfOutput = extensionFfKsOutput + extensionFfKvOutput + extensionFfKaOutput;
-            extensionCommandVolts = MathUtil.clamp(extensionPidOutput + extensionFfOutput, -12.0, 12.0);
-        } else {
-            extensionProfileCurrent = new TrapezoidProfile.State(
-                    getExtensionMeters(),
-                    inputs.extensionVelocityMetersPerSec);
-            setpointPositionMeters = extensionProfileCurrent.position;
-            currentSetpointVelocityMetersPerSec = extensionProfileCurrent.velocity;
-            extensionCommandVolts = MathUtil.clamp(extensionOpenLoopVolts, -12.0, 12.0);
-        }
+        // Tune kV/kA in motor RPS units so values are in the same range as other mechanisms.
+        double velocityMotorRps =
+                currentSetpointVelocityMetersPerSec / Constants.Intake.RACK_METERS_PER_MOTOR_ROTATION;
+        double accelerationMotorRpsSq =
+                setpointAccelerationMetersPerSecSq / Constants.Intake.RACK_METERS_PER_MOTOR_ROTATION;
+        double kS = TuningManager.INTAKE_EXT_kS.get();
+        double kV = TuningManager.INTAKE_EXT_kV.get();
+        double kA = TuningManager.INTAKE_EXT_kA.get();
+        extensionFfKsOutput = kS * Math.signum(velocityMotorRps);
+        extensionFfKvOutput = kV * velocityMotorRps;
+        extensionFfKaOutput = kA * accelerationMotorRpsSq;
+        extensionFfOutput = extensionFfKsOutput + extensionFfKvOutput + extensionFfKaOutput;
+        extensionCommandVolts = MathUtil.clamp(
+                extensionPidOutput + extensionFfOutput + extensionOpenLoopComponentVolts,
+                -12.0,
+                12.0);
 
         previousExtensionSetpointTimestampSec = nowSec;
         io.setExtensionVoltage(extensionCommandVolts);
 
         Logger.recordOutput("Intake/ExtensionPositionMeters", getExtensionMeters());
+        Logger.recordOutput("Intake/ExtensionRequestedGoalMeters", extensionRequestedGoalMeters);
         Logger.recordOutput("Intake/ExtensionGoalMeters", extensionGoalMeters);
         Logger.recordOutput("Intake/ExtensionErrorMeters", extensionGoalMeters - getExtensionMeters());
         Logger.recordOutput("Intake/ExtensionSetpointPositionMeters", setpointPositionMeters);
@@ -325,6 +382,7 @@ public class Intake extends SubsystemBase {
         Logger.recordOutput("Intake/ExtensionControlMode", extensionControlMode.toString());
         Logger.recordOutput("Intake/ExtensionPidComponentVolts", extensionPidOutput);
         Logger.recordOutput("Intake/ExtensionFeedforwardComponentVolts", extensionFfOutput);
+        Logger.recordOutput("Intake/ExtensionOpenLoopComponentVolts", extensionOpenLoopComponentVolts);
         Logger.recordOutput("Intake/ExtensionFeedforwardKSVolts", extensionFfKsOutput);
         Logger.recordOutput("Intake/ExtensionFeedforwardKVVolts", extensionFfKvOutput);
         Logger.recordOutput("Intake/ExtensionFeedforwardKAVolts", extensionFfKaOutput);

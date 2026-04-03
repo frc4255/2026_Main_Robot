@@ -3,6 +3,7 @@ package frc.robot;
 import java.util.function.DoubleSupplier;
 import org.photonvision.PhotonCamera;
 
+import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.geometry.Rotation3d;
 import edu.wpi.first.math.geometry.Transform3d;
 import edu.wpi.first.math.geometry.Translation3d;
@@ -16,6 +17,7 @@ import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.InstantCommand;
 import edu.wpi.first.wpilibj2.command.ParallelCommandGroup;
+import edu.wpi.first.wpilibj2.command.RunCommand;
 import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.robot.Swerve.Swerve;
 import frc.robot.autos.*;
@@ -29,7 +31,6 @@ import frc.robot.commands.Supervisor.SetSupervisorMode;
 import frc.robot.commands.Supervisor.ToggleStowedMode;
 import frc.robot.commands.Intake.*;
 import frc.robot.commands.Spindexer.RequestSpindexerVelocity;
-import frc.robot.commands.Spindexer.RunSpindexerForward;
 import frc.robot.sim.SimConstants;
 import frc.robot.tuning.TuningManager;
 import frc.robot.subsystems.Intake.Intake;
@@ -90,10 +91,6 @@ public class RobotContainer {
     private final Trigger povDown = driver.povDown();
     private final Trigger povLeft = driver.povLeft();
     private final Trigger povRight = driver.povRight();
-    private final Trigger rightTriggerPressed =
-            new Trigger(() -> getRightTriggerAxis() >= Constants.DRIVER_TRIGGER_THRESHOLD);
-    private final Trigger leftTriggerPressed =
-            new Trigger(() -> getLeftTriggerAxis() >= Constants.DRIVER_TRIGGER_THRESHOLD);
 
     /* Subsystems */
     private final RobotState robotState = new RobotState();
@@ -195,13 +192,29 @@ public class RobotContainer {
          */
         zeroGyro.onTrue(new InstantCommand(() -> s_Swerve.zeroHeading()));
 
-        // Intake roller open-loop control on driver triggers
-        rightTriggerPressed.whileTrue(
-                new InstantCommand(() -> s_Intake.setRollerDutyCycle(0.5), s_Intake))
-                .onFalse(new InstantCommand(() -> s_Intake.stopRoller(), s_Intake));
-        leftTriggerPressed.whileTrue(
-                new InstantCommand(() -> s_Intake.setRollerDutyCycle(-0.5), s_Intake))
-                .onFalse(new InstantCommand(() -> s_Intake.stopRoller(), s_Intake));
+        // Manual intake extension control on driver triggers.
+        // Right trigger extends, left trigger retracts, both held blend to net command.
+        Trigger driverManualIntakeExtensionTrigger = new Trigger(
+                () -> Math.abs(getRightTriggerAxis() - getLeftTriggerAxis())
+                        >= Constants.DRIVER_TRIGGER_THRESHOLD);
+        driverManualIntakeExtensionTrigger.onTrue(
+                new InstantCommand(() -> supervisor.setMode(Supervisor.Mode.DONOTHING)));
+        driverManualIntakeExtensionTrigger.whileTrue(
+                new RunCommand(
+                        () -> {
+                            double triggerDemand = MathUtil.applyDeadband(
+                                    getRightTriggerAxis() - getLeftTriggerAxis(),
+                                    Constants.DRIVER_TRIGGER_THRESHOLD);
+                            s_Intake.setExtensionVoltage(
+                                    triggerDemand * Constants.Intake.MANUAL_EXTENSION_MAX_VOLTAGE);
+                        },
+                        s_Intake));
+        driverManualIntakeExtensionTrigger.onFalse(
+                new InstantCommand(
+                        () -> {
+                            s_Intake.stopExtension();
+                            supervisor.clearOverride();
+                        }));
 
         // Test controller bindings (port 1) for manual overrides and debugging
         configureTestBindings();

@@ -211,41 +211,53 @@ public final class Constants {
     public static final class Intake {
         public static final int INTAKE_MOTOR_ID_0 = 10;
         public static final int INTAKE_MOTOR_ID_1 = 11;
+        public static final int INTAKE_ENCODER_ID = 12; // TODO set this to the real CANcoder ID
+        public static final SensorDirectionValue EXTENSION_ENCODER_SENSOR_DIRECTION =
+                SensorDirectionValue.Clockwise_Positive; // Set so extension increases positive when deploying
+        /**
+         * If true, force the intake extension sensor to 0.0 rotations at startup.
+         * Keep false when using a relative-throughbore strategy to avoid hidden boot re-zeros.
+         */
+        public static final boolean RESET_EXTENSION_ENCODER_ON_BOOT = true;
         /** Intake stowed rack position in meters. */
-        public static final double STOW_POSITION_METERS = 0.0; // TODO tune
+        public static final double STOW_POSITION_METERS = 0; // TODO tune
         /** Intake deployed rack position in meters. */
-        public static final double DEPLOY_POSITION_METERS = 0.355; // TODO tune
-        /** Pinion pitch diameter used to convert motor rotations into rack travel. */
+        public static final double DEPLOY_POSITION_METERS = 0.289; // TODO tune
+        /** Pinion pitch diameter used to convert pinion rotations into rack travel. */
         public static final double PINION_PITCH_DIAMETER_METERS = Units.inchesToMeters(1.0); // TODO tune
-        /** Pinion rotations produced by one motor rotation. */
+        /** Motor-to-pinion reduction, only used where motor rotations are still needed. */
         public static final double PINION_ROTATIONS_PER_MOTOR_ROTATION = 1/ 1.31250; // TODO tune
+        /** Linear rack travel for one pinion rotation. */
+        public static final double RACK_METERS_PER_PINION_ROTATION = Math.PI * PINION_PITCH_DIAMETER_METERS;
         /** Linear rack travel for one motor rotation. */
         public static final double RACK_METERS_PER_MOTOR_ROTATION =
-                (Math.PI * PINION_PITCH_DIAMETER_METERS) * PINION_ROTATIONS_PER_MOTOR_ROTATION;
+                RACK_METERS_PER_PINION_ROTATION * PINION_ROTATIONS_PER_MOTOR_ROTATION;
         public static final double EXTENSION_kP = 11;
         public static final double EXTENSION_kI = 0;
         public static final double EXTENSION_kD = 0; // TODO tune
         /** Extension feedforward gains use motor rotations/sec units (not meters/sec). */
         public static final double EXTENSION_kS = 0; //TODO TUNE
-        public static final double EXTENSION_kV = 0.3; 
+        public static final double EXTENSION_kV = 0.5; 
         public static final double EXTENSION_kA = 0.0;
+        /** Max open-loop voltage used for manual trigger control of extension. */
+        public static final double MANUAL_EXTENSION_MAX_VOLTAGE = 6.0; // TODO tune
         /** Open-loop intake roller voltage command (volts). */
         public static final double ROLLER_VOLTAGE = 12.0; // TODO tune
         /** Talon voltage ramp period (seconds) for intake extension motor commands. */
         public static final double EXTENSION_VOLTAGE_RAMP_SECONDS = 0.0; // TODO tune
         public static final double EXTENSION_MAX_VELOCITY_METERS_PER_SEC = 2; //TODO TUNE
         public static final double EXTENSION_MAX_ACCELERATION_METERS_PER_SEC_SQ = 0.8; //TODO TUNE
-        public static final double POSITION_TOLERANCE_METERS = .01 * RACK_METERS_PER_MOTOR_ROTATION; //TODO TUNE
+        public static final double POSITION_TOLERANCE_METERS = .01 * RACK_METERS_PER_PINION_ROTATION; //TODO TUNE
         public static final double AGITATE_AMPLITUDE_METERS = 0.15;
         public static final double AGITATE_PERIOD_SEC = 0.75;
         /** Oscillation amplitude used while stow-agitating. */
-        public static final double STOW_AGITATE_AMPLITUDE_METERS = 0.075;
+        public static final double STOW_AGITATE_AMPLITUDE_METERS = 0.125;
         /** Oscillation period used while stow-agitating. */
         public static final double STOW_AGITATE_PERIOD_SEC = 0.75;
         /** Nominal inward retract speed while stow-agitating. */
-        public static final double STOW_AGITATE_RETRACT_SPEED_MPS = 0.10;
+        public static final double STOW_AGITATE_RETRACT_SPEED_MPS = 0.15;
         /** Minimum extension allowed while stow-agitating (keeps intake from fully stowing). */
-        public static final double STOW_AGITATE_MIN_EXTENSION_METERS = 0.05;
+        public static final double STOW_AGITATE_MIN_EXTENSION_METERS = 0.125;
         /** Delay after shooter feed starts before stow-agitation begins. */
         public static final double STOW_AGITATE_START_DELAY_SEC = 0.20;
         public static final double SPINDEXER_SAFETY_THRESHOLD = 0.2;
@@ -368,6 +380,19 @@ public final class Constants {
          * Start at 0.80 and tune up or down.
          */
         public static final double FLYWHEEL_EFFICIENCY = 1; // tune empirically
+
+        /**
+         * When true, the vector-addition shoot-on-the-fly solver will raise an infeasible
+         * requested resultant speed to the minimum physically achievable shot instead of
+         * returning an infeasible result.
+         */
+        public static final boolean VECTOR_ADDITION_ADJUST_INFEASIBLE_TARGETS = true;
+
+        /**
+         * Extra RPM added above the minimum physically achievable resultant speed when the
+         * vector-addition solver has to correct an infeasible target.
+         */
+        public static final double VECTOR_ADDITION_INFEASIBLE_TARGET_BUFFER_RPM = 0.0;
     }
 
     public static final class LEDs {

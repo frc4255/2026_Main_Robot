@@ -1,7 +1,9 @@
 package frc.robot.subsystems.Intake;
 
+import com.ctre.phoenix6.configs.CANcoderConfiguration;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.VoltageOut;
+import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import edu.wpi.first.wpilibj.RobotController;
@@ -11,11 +13,16 @@ import frc.robot.Constants;
 public class IntakeIOReal implements IntakeIO {
     private final TalonFX rollerMotor = new TalonFX(Constants.Intake.INTAKE_MOTOR_ID_1);
     private final TalonFX extensionMotor = new TalonFX(Constants.Intake.INTAKE_MOTOR_ID_0);
+    private final CANcoder extensionEncoder = new CANcoder(Constants.Intake.INTAKE_ENCODER_ID, Constants.CANBUS);
 
     private final VoltageOut extensionVoltage = new VoltageOut(0.0);
     private final VoltageOut rollerVoltage = new VoltageOut(0.0);
 
     public IntakeIOReal() {
+        CANcoderConfiguration extensionEncoderConfig = new CANcoderConfiguration();
+        extensionEncoderConfig.MagnetSensor.SensorDirection = Constants.Intake.EXTENSION_ENCODER_SENSOR_DIRECTION;
+        extensionEncoder.getConfigurator().apply(extensionEncoderConfig);
+
         TalonFXConfiguration extensionConfig = new TalonFXConfiguration();
         extensionConfig.OpenLoopRamps.VoltageOpenLoopRampPeriod = Constants.Intake.EXTENSION_VOLTAGE_RAMP_SECONDS;
         extensionConfig.ClosedLoopRamps.VoltageClosedLoopRampPeriod =
@@ -30,15 +37,21 @@ public class IntakeIOReal implements IntakeIO {
 
         rollerMotor.setNeutralMode(NeutralModeValue.Coast);
         extensionMotor.setNeutralMode(NeutralModeValue.Coast);
-        extensionMotor.setPosition(0.0);
+        if (Constants.Intake.RESET_EXTENSION_ENCODER_ON_BOOT) {
+            extensionEncoder.setPosition(0.0);
+        }
     }
 
     @Override
     public void updateInputs(IntakeInputs inputs) {
-        inputs.extensionPositionMeters =
-                motorRotationsToRackMeters(extensionMotor.getPosition().getValueAsDouble());
+        double extensionPositionRotations = extensionEncoder.getPosition().getValueAsDouble();
+        double extensionVelocityRotPerSec = extensionEncoder.getVelocity().getValueAsDouble();
+        inputs.extensionPositionRotations = extensionPositionRotations;
+        inputs.extensionVelocityRotPerSec = extensionVelocityRotPerSec;
+        inputs.extensionAbsolutePositionRotations = extensionEncoder.getAbsolutePosition().getValueAsDouble();
+        inputs.extensionPositionMeters = pinionRotationsToRackMeters(extensionPositionRotations);
         inputs.extensionVelocityMetersPerSec =
-                motorRotationsPerSecondToRackMetersPerSecond(extensionMotor.getVelocity().getValueAsDouble());
+                pinionRotationsPerSecondToRackMetersPerSecond(extensionVelocityRotPerSec);
         inputs.extensionAppliedVolts = extensionMotor.getMotorVoltage().getValueAsDouble();
         inputs.extensionCurrentAmps = extensionMotor.getStatorCurrent().getValueAsDouble();
 
@@ -77,19 +90,19 @@ public class IntakeIOReal implements IntakeIO {
 
     @Override
     public void resetExtensionPositionMeters(double positionMeters) {
-        extensionMotor.setPosition(rackMetersToMotorRotations(positionMeters));
+        extensionEncoder.setPosition(rackMetersToPinionRotations(positionMeters));
     }
 
-    private double motorRotationsToRackMeters(double motorRotations) {
-        return Conversions.rotationsToMeters(motorRotations, Constants.Intake.RACK_METERS_PER_MOTOR_ROTATION);
+    private double pinionRotationsToRackMeters(double pinionRotations) {
+        return Conversions.rotationsToMeters(pinionRotations, Constants.Intake.RACK_METERS_PER_PINION_ROTATION);
     }
 
-    private double motorRotationsPerSecondToRackMetersPerSecond(double motorRotationsPerSecond) {
+    private double pinionRotationsPerSecondToRackMetersPerSecond(double pinionRotationsPerSecond) {
         return Conversions.RPSToMPS(
-                motorRotationsPerSecond, Constants.Intake.RACK_METERS_PER_MOTOR_ROTATION);
+                pinionRotationsPerSecond, Constants.Intake.RACK_METERS_PER_PINION_ROTATION);
     }
 
-    private double rackMetersToMotorRotations(double rackMeters) {
-        return Conversions.metersToRotations(rackMeters, Constants.Intake.RACK_METERS_PER_MOTOR_ROTATION);
+    private double rackMetersToPinionRotations(double rackMeters) {
+        return Conversions.metersToRotations(rackMeters, Constants.Intake.RACK_METERS_PER_PINION_ROTATION);
     }
 }
