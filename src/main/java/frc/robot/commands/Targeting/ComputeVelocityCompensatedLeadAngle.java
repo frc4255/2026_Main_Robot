@@ -10,8 +10,7 @@ import frc.robot.subsystems.Shooter.Turret.Turret;
 import org.littletonrobotics.junction.Logger;
 
 /**
- * Computes turret lead angle with chassis velocity compensation using RobotState helper and logs
- * the result. Uses a two-pass unwrap internally.
+ * Computes turret auto-aim angle from RobotState and logs the result.
  */
 public class ComputeVelocityCompensatedLeadAngle extends InstantCommand {
     public ComputeVelocityCompensatedLeadAngle(
@@ -23,17 +22,12 @@ public class ComputeVelocityCompensatedLeadAngle extends InstantCommand {
         super(() -> {
             RobotState.TurretControlOutput output = robotState.calculateTurretControl(
                     headingSupplier.get(),
-                    omegaRadPerSecSupplier.getAsDouble(),
-                    turret.getAngleRadians(),
-                    turret.getVelocityRadPerSec(),
-                    dtSeconds);
+                    turret.getAngleRadians());
 
             Logger.recordOutput("Targeting/LeadGoalRobotRad", output.goalRobotRad());
-            Logger.recordOutput("Targeting/LeadVelocityFFRadPerSec", output.velocityFeedforwardRadPerSec());
             Logger.recordOutput("Targeting/LeadFieldSetpointRad", output.fieldSetpointRad());
             Logger.recordOutput("Targeting/LeadRobotRelativeSetpointRad", output.robotRelativeSetpointRad());
-            Logger.recordOutput("Targeting/LeadUnwrappedGoalRad", output.unwrappedGoalRad());
-            Logger.recordOutput("Targeting/LeadDesiredVelRadPerSec", output.desiredVelocityRadPerSec());
+            Logger.recordOutput("Targeting/LeadVelocityCompDisabled", true);
         });
     }
 }
