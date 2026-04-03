@@ -218,9 +218,9 @@ public final class Constants {
          * If true, force the intake extension sensor to 0.0 rotations at startup.
          * Keep false when using a relative-throughbore strategy to avoid hidden boot re-zeros.
          */
-        public static final boolean RESET_EXTENSION_ENCODER_ON_BOOT = false;
+        public static final boolean RESET_EXTENSION_ENCODER_ON_BOOT = true;
         /** Intake stowed rack position in meters. */
-        public static final double STOW_POSITION_METERS = 0.0; // TODO tune
+        public static final double STOW_POSITION_METERS = 0; // TODO tune
         /** Intake deployed rack position in meters. */
         public static final double DEPLOY_POSITION_METERS = 0.289; // TODO tune
         /** Pinion pitch diameter used to convert pinion rotations into rack travel. */
@@ -380,6 +380,19 @@ public final class Constants {
          * Start at 0.80 and tune up or down.
          */
         public static final double FLYWHEEL_EFFICIENCY = 1; // tune empirically
+
+        /**
+         * When true, the vector-addition shoot-on-the-fly solver will raise an infeasible
+         * requested resultant speed to the minimum physically achievable shot instead of
+         * returning an infeasible result.
+         */
+        public static final boolean VECTOR_ADDITION_ADJUST_INFEASIBLE_TARGETS = true;
+
+        /**
+         * Extra RPM added above the minimum physically achievable resultant speed when the
+         * vector-addition solver has to correct an infeasible target.
+         */
+        public static final double VECTOR_ADDITION_INFEASIBLE_TARGET_BUFFER_RPM = 0.0;
     }
 
     public static final class LEDs {
