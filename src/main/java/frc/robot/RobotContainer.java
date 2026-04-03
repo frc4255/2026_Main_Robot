@@ -156,7 +156,6 @@ public class RobotContainer {
         autoChooser.addOption("Do Nothing", new InstantCommand());
         autoChooser.addOption("Path1", new Path1(s_Swerve, supervisor, s_Flywheel));
         autoChooser.addOption("Path2", new Path2(s_Swerve, supervisor, s_Flywheel));
-
         autoChooser.addOption("Path3", new Path3(s_Swerve, supervisor, s_Flywheel));
         autoChooser.addOption("Path4", new Path4(s_Swerve, supervisor, s_Flywheel));
         autoChooser.addOption("Path5", new Path5(s_Swerve, supervisor, s_Flywheel));
