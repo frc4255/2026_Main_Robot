@@ -18,6 +18,7 @@ public class Path3Red extends SequentialCommandGroup {
         var p3c = Choreo.<SwerveSample>loadTrajectory("P3c").get();
 
         addCommands(
+            new InstantCommand(() -> supervisor.setMode(Supervisor.Mode.DONOTHING), supervisor),
             new WaitCommand(0.1),
             new InstantCommand(() -> p3.getInitialPose(true).ifPresent(drive::setPose)),
             new WaitCommand(0.5),
