@@ -7,10 +7,11 @@ import frc.robot.Supervisor;
 import frc.robot.Swerve.Swerve;
 import frc.robot.commands.Auto.*;
 import frc.robot.subsystems.Shooter.Flywheel.Flywheel;
+import frc.robot.subsystems.Intake.*;
 
 public class Path3Red extends SequentialCommandGroup {
 
-    public Path3Red(Swerve drive, Supervisor supervisor, Flywheel flywheel) {
+    public Path3Red(Swerve drive, Supervisor supervisor, Flywheel flywheel, Intake intake) {
 
         var p3  = Choreo.<SwerveSample>loadTrajectory("P3").get();
         var p3b = Choreo.<SwerveSample>loadTrajectory("P3b").get();
@@ -21,17 +22,17 @@ public class Path3Red extends SequentialCommandGroup {
             new InstantCommand(() -> p3.getInitialPose(true).ifPresent(drive::setPose)),
             new WaitCommand(0.5),
 
-            AutoBuilder.shoot(supervisor, flywheel),
+            AutoBuilder.shoot(supervisor, flywheel, drive),
             AutoBuilder.followRed(p3, drive),
 
-            new ParallelRaceGroup(
+            new ParallelDeadlineGroup(
                 AutoBuilder.followRed(p3b, drive),
-                AutoBuilder.intake(supervisor)
+                AutoBuilder.intake(supervisor, intake)
             ),
-            AutoBuilder.stopIntake(supervisor),
+            AutoBuilder.stopIntake(supervisor, intake),
 
             AutoBuilder.followRed(p3c, drive),
-            AutoBuilder.shoot(supervisor, flywheel)
+            AutoBuilder.shoot(supervisor, flywheel, drive)
         );
     }
 }

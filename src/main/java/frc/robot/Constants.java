@@ -342,7 +342,7 @@ public final class Constants {
          * @param flywheelRpm    flywheel RPM setpoint
          */
         public record Entry(double distanceMeters, double hoodDegrees, double flywheelRpm) {}
-
+        /*
         public static final Entry[] SHOT_LOOKUP = new Entry[] {
                 new Entry(1,       0.0,  2200),
                 new Entry(1.27148,      0.0,  2300),
@@ -353,6 +353,14 @@ public final class Constants {
                 new Entry(3.5334,         14,  3000),
                 new Entry(4.0078,         15.0,  3200),
                 new Entry (5.11, 13, 3400),
+        };
+        */
+
+        public static final Entry[] SHOT_LOOKUP = new Entry[] {
+                new Entry(1.35, 0, 2000),
+                new Entry(1.84, 0, 2200),
+                new Entry(2.383, 1, 2350),
+                new Entry(2.807, 1.5, 2450)
         };
 
         // TURRET_SETPOINT_OFFSET_DEG and TURRET_HEADING_SIGN removed — the mount offset

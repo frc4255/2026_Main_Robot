@@ -6,11 +6,12 @@ import edu.wpi.first.wpilibj2.command.*;
 import frc.robot.Swerve.Swerve;
 import frc.robot.commands.Auto.*;
 import frc.robot.subsystems.Shooter.Flywheel.Flywheel;
+import frc.robot.subsystems.Intake.*;
 import frc.robot.Supervisor;
 
 public class Path7 extends SequentialCommandGroup {
 
-    public Path7(Swerve drive, Supervisor supervisor, Flywheel flywheel) {
+    public Path7(Swerve drive, Supervisor supervisor, Flywheel flywheel, Intake intake) {
 
         var p7  = Choreo.<SwerveSample>loadTrajectory("P7").get();
         var p7b = Choreo.<SwerveSample>loadTrajectory("P7b").get();
@@ -24,15 +25,15 @@ public class Path7 extends SequentialCommandGroup {
             // Cycle 1
             AutoBuilder.follow(p7, drive),
 
-            new ParallelRaceGroup(
+            new ParallelDeadlineGroup(
                 AutoBuilder.follow(p7b, drive),
-                AutoBuilder.intake(supervisor)
+                AutoBuilder.intake(supervisor, intake)
             ),
-            AutoBuilder.stopIntake(supervisor),
+            AutoBuilder.stopIntake(supervisor, intake),
 
             AutoBuilder.follow(p7c, drive),
             new WaitCommand(1),
-            AutoBuilder.shoot(supervisor, flywheel),
+            AutoBuilder.shoot(supervisor, flywheel, drive),
             
 
             // Cycle 2
@@ -41,14 +42,14 @@ public class Path7 extends SequentialCommandGroup {
 
             AutoBuilder.follow(p7, drive),
 
-            new ParallelRaceGroup(
+            new ParallelDeadlineGroup(
                 AutoBuilder.follow(p7b, drive),
-                AutoBuilder.intake(supervisor)
+                AutoBuilder.intake(supervisor, intake)
             ),
-            AutoBuilder.stopIntake(supervisor),
+            AutoBuilder.stopIntake(supervisor, intake),
 
             AutoBuilder.follow(p7c, drive),
-            AutoBuilder.shoot(supervisor, flywheel)
+            AutoBuilder.shoot(supervisor, flywheel, drive)
         );
     }
 }

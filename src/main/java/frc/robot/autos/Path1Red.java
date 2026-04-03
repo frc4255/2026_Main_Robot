@@ -7,10 +7,11 @@ import frc.robot.Supervisor;
 import frc.robot.Swerve.Swerve;
 import frc.robot.commands.Auto.*;
 import frc.robot.subsystems.Shooter.Flywheel.Flywheel;
+import frc.robot.subsystems.Intake.*;
 
 public class Path1Red extends SequentialCommandGroup {
 
-    public Path1Red(Swerve drive, Supervisor supervisor, Flywheel flywheel) {
+    public Path1Red(Swerve drive, Supervisor supervisor, Flywheel flywheel, Intake intake) {
 
         var p1  = Choreo.<SwerveSample>loadTrajectory("P1").get();
         var p1b = Choreo.<SwerveSample>loadTrajectory("P1b").get();
@@ -25,28 +26,28 @@ public class Path1Red extends SequentialCommandGroup {
             new InstantCommand(() -> p1.getInitialPose(true).ifPresent(drive::setPose)),
             new WaitCommand(0.5),
 
-            AutoBuilder.shoot(supervisor, flywheel),
+            AutoBuilder.shoot(supervisor, flywheel, drive),
 
             AutoBuilder.followRed(p1, drive),
 
-            new ParallelRaceGroup(
+            new ParallelDeadlineGroup(
                 AutoBuilder.followRed(p1b, drive),
-                AutoBuilder.intake(supervisor)
+                AutoBuilder.intake(supervisor, intake)
             ),
-            AutoBuilder.stopIntake(supervisor),
+            AutoBuilder.stopIntake(supervisor, intake),
 
             AutoBuilder.followRed(p1c, drive),
             AutoBuilder.followRed(p1d, drive),
             AutoBuilder.followRed(p1e, drive),
 
-            new ParallelRaceGroup(
+            new ParallelDeadlineGroup(
                 AutoBuilder.followRed(p1f, drive),
-                AutoBuilder.intake(supervisor)
+                AutoBuilder.intake(supervisor, intake)
             ),
-            AutoBuilder.stopIntake(supervisor),
+            AutoBuilder.stopIntake(supervisor, intake),
 
             AutoBuilder.followRed(p1g, drive),
-            AutoBuilder.shoot(supervisor, flywheel)
+            AutoBuilder.shoot(supervisor, flywheel, drive)
         );
     }
 }
