@@ -218,9 +218,9 @@ public final class Constants {
          * If true, force the intake extension sensor to 0.0 rotations at startup.
          * Keep false when using a relative-throughbore strategy to avoid hidden boot re-zeros.
          */
-        public static final boolean RESET_EXTENSION_ENCODER_ON_BOOT = false;
+        public static final boolean RESET_EXTENSION_ENCODER_ON_BOOT = true;
         /** Intake stowed rack position in meters. */
-        public static final double STOW_POSITION_METERS = 0.0; // TODO tune
+        public static final double STOW_POSITION_METERS = 0; // TODO tune
         /** Intake deployed rack position in meters. */
         public static final double DEPLOY_POSITION_METERS = 0.289; // TODO tune
         /** Pinion pitch diameter used to convert pinion rotations into rack travel. */
