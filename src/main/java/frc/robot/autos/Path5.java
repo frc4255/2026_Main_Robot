@@ -17,8 +17,9 @@ public class Path5 extends SequentialCommandGroup {
         var p5c = Choreo.<SwerveSample>loadTrajectory("P5c").get();
 
         addCommands(
-            AutoBuilder.setInitialPose(p5, drive),
             new WaitCommand(0.1),
+            new InstantCommand(() -> p5.getInitialPose(false).ifPresent(drive::setPose)),
+            new WaitCommand(0.5),
 
             // Cycle 1
             AutoBuilder.follow(p5, drive),
@@ -33,8 +34,8 @@ public class Path5 extends SequentialCommandGroup {
             AutoBuilder.shoot(supervisor, flywheel),
 
             // Cycle 2
-            AutoBuilder.setInitialPose(p5, drive),
-            new WaitCommand(0.1),
+            new InstantCommand(() -> p5.getInitialPose(false).ifPresent(drive::setPose)),
+            new WaitCommand(0.5),
 
             AutoBuilder.follow(p5, drive),
 

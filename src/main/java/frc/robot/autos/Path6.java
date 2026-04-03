@@ -17,8 +17,9 @@ public class Path6 extends SequentialCommandGroup {
         var p6c = Choreo.<SwerveSample>loadTrajectory("P6c").get();
 
         addCommands(
-            AutoBuilder.setInitialPose(p6, drive),
             new WaitCommand(0.1),
+            new InstantCommand(() -> p6.getInitialPose(false).ifPresent(drive::setPose)),
+            new WaitCommand(0.5),
 
             AutoBuilder.shoot(supervisor, flywheel),
 
