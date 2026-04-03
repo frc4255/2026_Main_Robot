@@ -18,7 +18,7 @@ public class Path2 extends SequentialCommandGroup {
         var p2d = Choreo.<SwerveSample>loadTrajectory("P2d").get();
 
         addCommands(
-            new InstantCommand(() -> p2.getInitialPose(false).ifPresent(drive::setPose)),
+            AutoBuilder.setInitialPose(p2, drive),
             new WaitCommand(0.1),
 
             // Cycle 1
@@ -38,7 +38,7 @@ public class Path2 extends SequentialCommandGroup {
             ),
 
             // Cycle 2
-            new InstantCommand(() -> p2.getInitialPose(false).ifPresent(drive::setPose)),
+            AutoBuilder.setInitialPose(p2, drive),
             new WaitCommand(0.1),
 
             AutoBuilder.follow(p2, drive),
