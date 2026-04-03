@@ -16,6 +16,7 @@ import frc.robot.subsystems.Shooter.ShooterConstants;
 import frc.robot.tuning.TuningManager;
 import frc.robot.Supervisor.Mode;
 import frc.robot.util.ShotModel;
+import frc.robot.util.VectorAdditionShootOnTheFly;
 import org.littletonrobotics.junction.Logger;
 
 /**
@@ -46,6 +47,8 @@ public class RobotState {
     private static final double TWO_PI = 2.0 * Math.PI;
 
     private final ShotModel shotModel = new ShotModel(Constants.ShotParameters.SHOT_LOOKUP);
+    private final VectorAdditionShootOnTheFly vectorAdditionShootOnTheFly =
+            new VectorAdditionShootOnTheFly();
     // Tracks last computed turret field set yaw for visualization
     private double lastTurretFieldSetRad = 0.0;
     private double lastTurretGoalFieldRad = 0.0;
@@ -95,7 +98,7 @@ public class RobotState {
 
         updateTargetForPose(pose);
 
-        ShotModel.ShotSetpoint shot = shotModel.calculate(latestPose, fieldRelativeVelocity, activeTarget);
+        ShotModel.ShotSetpoint shot = getShotSetpoint();
         Logger.recordOutput("ShotModel/TurretYawDeg", shot.turretYaw().getDegrees());
         Logger.recordOutput("ShotModel/HoodDeg", shot.hoodDegrees());
         Logger.recordOutput("ShotModel/FlywheelRPM", shot.flywheelRpm());
@@ -286,7 +289,43 @@ public class RobotState {
     }
 
     public ShotModel.ShotSetpoint getShotSetpoint() {
-        return shotModel.calculate(latestPose, fieldRelativeVelocity, activeTarget);
+        ShotModel.ShotSetpoint baseShot = shotModel.calculate(latestPose, fieldRelativeVelocity, activeTarget);
+
+        boolean useVectorAddition =
+                TuningManager.SHOOT_USE_VECTOR_ADDITION_COMPENSATION.get() > 0.5;
+        Logger.recordOutput("ShotModel/VectorAdditionEnabled", useVectorAddition);
+        if (!useVectorAddition) {
+            Logger.recordOutput("ShotModel/VectorAdditionStatus", "DISABLED");
+            Logger.recordOutput("ShotModel/VectorAdditionApplied", false);
+            return baseShot;
+        }
+
+        VectorAdditionShootOnTheFly.Solution solution = vectorAdditionShootOnTheFly.solve(
+                latestPose,
+                fieldRelativeVelocity,
+                activeTarget,
+                Math.toRadians(baseShot.hoodDegrees()),
+                baseShot.flywheelRpm());
+
+        Logger.recordOutput("ShotModel/VectorAdditionStatus", solution.status().name());
+        Logger.recordOutput("ShotModel/VectorAdditionApplied", solution.solved());
+        Logger.recordOutput("ShotModel/VectorAdditionYawDeg", solution.shooterYawField().getDegrees());
+        Logger.recordOutput("ShotModel/VectorAdditionFlywheelRPM", solution.shooterRpm());
+        Logger.recordOutput("ShotModel/VectorAdditionYawDeltaDeg",
+                solution.shooterYawField().minus(baseShot.turretYaw()).getDegrees());
+        Logger.recordOutput("ShotModel/VectorAdditionRpmDelta",
+                solution.shooterRpm() - baseShot.flywheelRpm());
+
+        if (!solution.solved()) {
+            return baseShot;
+        }
+
+        return new ShotModel.ShotSetpoint(
+                solution.shooterYawField(),
+                baseShot.hoodDegrees(),
+                solution.shooterRpm(),
+                baseShot.flightTimeSeconds(),
+                baseShot.rangeMeters());
     }
 
     /**

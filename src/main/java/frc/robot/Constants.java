@@ -380,6 +380,19 @@ public final class Constants {
          * Start at 0.80 and tune up or down.
          */
         public static final double FLYWHEEL_EFFICIENCY = 1; // tune empirically
+
+        /**
+         * When true, the vector-addition shoot-on-the-fly solver will raise an infeasible
+         * requested resultant speed to the minimum physically achievable shot instead of
+         * returning an infeasible result.
+         */
+        public static final boolean VECTOR_ADDITION_ADJUST_INFEASIBLE_TARGETS = true;
+
+        /**
+         * Extra RPM added above the minimum physically achievable resultant speed when the
+         * vector-addition solver has to correct an infeasible target.
+         */
+        public static final double VECTOR_ADDITION_INFEASIBLE_TARGET_BUFFER_RPM = 0.0;
     }
 
     public static final class LEDs {

@@ -5,6 +5,7 @@ import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
+import frc.robot.Constants;
 
 /**
  * Shoot-on-the-fly compensation using vector addition.
@@ -18,6 +19,7 @@ import edu.wpi.first.math.kinematics.ChassisSpeeds;
  */
 public class VectorAdditionShootOnTheFly {
     private static final double EPSILON = 1e-6;
+    private static final double ROOT_RESIDUAL_TOLERANCE_MPS = 1e-6;
     private static final double NEWTON_INITIAL_GUESS_MPS = 2.0;
     private static final Limits DEFAULT_LIMITS = new Limits(
             0.1,
@@ -28,14 +30,16 @@ public class VectorAdditionShootOnTheFly {
     public enum SolveStatus {
         SOLVED,
         CLAMPED_TO_LIMITS,
+        ADJUSTED_FOR_INFEASIBLE_TARGET,
+        INFEASIBLE,
         INVALID_INPUT
     }
 
-    /** Inputs matching the Desmos variables. */
+    /** Inputs using the robot code's public units. {@code robotSpeedMps} is a non-negative magnitude. */
     public record Inputs(
             double robotSpeedMps,
             double robotVelocityAngleRad,
-            double desiredResultantSpeedMps,
+            double desiredResultantRpm,
             double shooterPitchRad,
             double targetAngleRad) {}
 
@@ -65,14 +69,16 @@ public class VectorAdditionShootOnTheFly {
     public record Solution(
             SolveStatus status,
             Rotation2d shooterYawField,
-            double shooterSpeedMps,
+            double shooterRpm,
             double resultantSpeedMps,
             double resultantForwardSpeedMps,
             double resultantVerticalSpeedMps,
             double resultantPerpendicularErrorMps,
             double yawCompensationRad) {
         public boolean solved() {
-            return status == SolveStatus.SOLVED || status == SolveStatus.CLAMPED_TO_LIMITS;
+            return status == SolveStatus.SOLVED
+                    || status == SolveStatus.CLAMPED_TO_LIMITS
+                    || status == SolveStatus.ADJUSTED_FOR_INFEASIBLE_TARGET;
         }
     }
 
@@ -88,8 +94,16 @@ public class VectorAdditionShootOnTheFly {
     private final double wheelDiameterMeters;
     private final Limits limits;
 
+    public VectorAdditionShootOnTheFly() {
+        this(Constants.ShotParameters.FLYWHEEL_WHEEL_DIAMETER_METERS, DEFAULT_LIMITS);
+    }
+
     public VectorAdditionShootOnTheFly(double wheelDiameterMeters) {
         this(wheelDiameterMeters, DEFAULT_LIMITS);
+    }
+
+    public VectorAdditionShootOnTheFly(Limits limits) {
+        this(Constants.ShotParameters.FLYWHEEL_WHEEL_DIAMETER_METERS, limits);
     }
 
     public VectorAdditionShootOnTheFly(double wheelDiameterMeters, Limits limits) {
@@ -112,14 +126,19 @@ public class VectorAdditionShootOnTheFly {
 
     /**
      * Solve using direct Desmos-style inputs.
+     *
+     * <p>The requested resultant speed is provided as flywheel RPM so callers can stay in the
+     * same units as the rest of the shooter code. This method converts to ball-speed m/s
+     * internally before solving.
      */
     public Solution solve(Inputs inputs) {
         if (!isFinite(inputs.robotSpeedMps())
                 || !isFinite(inputs.robotVelocityAngleRad())
-                || !isFinite(inputs.desiredResultantSpeedMps())
+                || !isFinite(inputs.desiredResultantRpm())
                 || !isFinite(inputs.shooterPitchRad())
                 || !isFinite(inputs.targetAngleRad())
-                || inputs.desiredResultantSpeedMps() <= EPSILON) {
+                || inputs.robotSpeedMps() < 0.0
+                || inputs.desiredResultantRpm() <= EPSILON) {
             double safeTargetAngle = isFinite(inputs.targetAngleRad()) ? inputs.targetAngleRad() : 0.0;
             return invalidSolution(safeTargetAngle);
         }
@@ -129,28 +148,31 @@ public class VectorAdditionShootOnTheFly {
             return invalidSolution(inputs.targetAngleRad());
         }
 
-        double speed = Math.abs(inputs.robotSpeedMps());
+        double speed = inputs.robotSpeedMps();
         double robotVx = speed * Math.cos(inputs.robotVelocityAngleRad());
         double robotVy = speed * Math.sin(inputs.robotVelocityAngleRad());
+        double desiredResultantSpeedMps = rpmToBallSpeed(inputs.desiredResultantRpm());
 
         return solveFromComponents(
                 robotVx,
                 robotVy,
                 inputs.targetAngleRad(),
                 inputs.shooterPitchRad(),
-                inputs.desiredResultantSpeedMps());
+                desiredResultantSpeedMps,
+                true,
+                false);
     }
 
-    /** Convenience overload using pose + target. */
+    /** Convenience overload using pose + target and a desired field-relative speed expressed as RPM. */
     public Solution solve(
             Pose2d robotPose,
             ChassisSpeeds fieldRelativeSpeeds,
             Translation2d targetPosition,
             double shooterPitchRad,
-            double desiredResultantSpeedMps) {
+            double desiredResultantRpm) {
         Translation2d toTarget = targetPosition.minus(robotPose.getTranslation());
         double targetAngleRad = Math.atan2(toTarget.getY(), toTarget.getX());
-        return solve(fieldRelativeSpeeds, Rotation2d.fromRadians(targetAngleRad), shooterPitchRad, desiredResultantSpeedMps);
+        return solve(fieldRelativeSpeeds, Rotation2d.fromRadians(targetAngleRad), shooterPitchRad, desiredResultantRpm);
     }
 
     /** Convenience overload using field-relative chassis speeds and a target yaw. */
@@ -158,13 +180,15 @@ public class VectorAdditionShootOnTheFly {
             ChassisSpeeds fieldRelativeSpeeds,
             Rotation2d targetAngleField,
             double shooterPitchRad,
-            double desiredResultantSpeedMps) {
+            double desiredResultantRpm) {
         return solveFromComponents(
                 fieldRelativeSpeeds.vxMetersPerSecond,
                 fieldRelativeSpeeds.vyMetersPerSecond,
                 targetAngleField.getRadians(),
                 shooterPitchRad,
-                desiredResultantSpeedMps);
+                rpmToBallSpeed(desiredResultantRpm),
+                true,
+                false);
     }
 
     private Solution solveFromComponents(
@@ -173,6 +197,24 @@ public class VectorAdditionShootOnTheFly {
             double targetAngleRad,
             double shooterPitchRad,
             double desiredResultantSpeedMps) {
+        return solveFromComponents(
+                robotVx,
+                robotVy,
+                targetAngleRad,
+                shooterPitchRad,
+                desiredResultantSpeedMps,
+                true,
+                false);
+    }
+
+    private Solution solveFromComponents(
+            double robotVx,
+            double robotVy,
+            double targetAngleRad,
+            double shooterPitchRad,
+            double desiredResultantSpeedMps,
+            boolean allowInfeasibleAdjustment,
+            boolean adjustedForInfeasibleTarget) {
         if (!isFinite(robotVx)
                 || !isFinite(robotVy)
                 || !isFinite(targetAngleRad)
@@ -233,7 +275,24 @@ public class VectorAdditionShootOnTheFly {
                 robotPerpendicular);
 
         if (!isFinite(rawShooterSpeed)) {
-            return invalidSolution(targetAngleRad);
+            if (allowInfeasibleAdjustment && Constants.ShotParameters.VECTOR_ADDITION_ADJUST_INFEASIBLE_TARGETS) {
+                double adjustedResultantSpeedMps = computeAdjustedInfeasibleResultantSpeed(
+                        desiredResultantSpeedMps,
+                        robotParallel,
+                        robotPerpendicular,
+                        shooterPitchRad);
+                if (isFinite(adjustedResultantSpeedMps) && adjustedResultantSpeedMps > desiredResultantSpeedMps + EPSILON) {
+                    return solveFromComponents(
+                            robotVx,
+                            robotVy,
+                            targetAngleRad,
+                            shooterPitchRad,
+                            adjustedResultantSpeedMps,
+                            false,
+                            true);
+                }
+            }
+            return infeasibleSolution(targetAngleRad);
         }
 
         // Enforce minimum physically-feasible speed to cancel lateral velocity.
@@ -263,7 +322,10 @@ public class VectorAdditionShootOnTheFly {
             clamped = true;
         }
 
-        return toSolution(clamped ? SolveStatus.CLAMPED_TO_LIMITS : SolveStatus.SOLVED, eval, targetAngleRad);
+        SolveStatus status = adjustedForInfeasibleTarget
+                ? SolveStatus.ADJUSTED_FOR_INFEASIBLE_TARGET
+                : clamped ? SolveStatus.CLAMPED_TO_LIMITS : SolveStatus.SOLVED;
+        return toSolution(status, eval, targetAngleRad);
     }
 
     private static double selectPhysicalPositiveSpeed(
@@ -292,8 +354,8 @@ public class VectorAdditionShootOnTheFly {
                 desiredResultantSpeedMps,
                 robotPerpendicular);
 
-        boolean plusValid = isFinite(plusResidual);
-        boolean minusValid = isFinite(minusResidual);
+        boolean plusValid = isResidualMatch(plusCandidateMps, plusResidual);
+        boolean minusValid = isResidualMatch(minusCandidateMps, minusResidual);
         if (plusValid && minusValid) {
             if (minusResidual < plusResidual - 1e-9) {
                 return minusCandidateMps;
@@ -349,6 +411,48 @@ public class VectorAdditionShootOnTheFly {
         return Math.abs(resultantSpeed - desiredResultantSpeedMps);
     }
 
+    private static boolean isResidualMatch(double shooterSpeedMps, double residualMps) {
+        return isFinite(shooterSpeedMps)
+                && isFinite(residualMps)
+                && residualMps <= ROOT_RESIDUAL_TOLERANCE_MPS;
+    }
+
+    private double computeAdjustedInfeasibleResultantSpeed(
+            double desiredResultantSpeedMps,
+            double robotParallel,
+            double robotPerpendicular,
+            double shooterPitchRad) {
+        double minimumAchievableSpeedMps = computeMinimumAchievableResultantSpeed(
+                robotParallel,
+                robotPerpendicular,
+                shooterPitchRad);
+        double bufferMps = rpmToBallSpeed(Constants.ShotParameters.VECTOR_ADDITION_INFEASIBLE_TARGET_BUFFER_RPM);
+        return Math.max(desiredResultantSpeedMps, minimumAchievableSpeedMps + bufferMps);
+    }
+
+    private double computeMinimumAchievableResultantSpeed(
+            double robotParallel,
+            double robotPerpendicular,
+            double shooterPitchRad) {
+        double cosPitch = Math.cos(shooterPitchRad);
+        double sinPitch = Math.sin(shooterPitchRad);
+        double perpendicularMagnitude = Math.abs(robotPerpendicular);
+        double minShooterSpeed = Math.max(
+                perpendicularMagnitude / cosPitch + EPSILON,
+                limits.minShooterSpeedMps());
+        double minHorizontalAtLowerBound = Math.sqrt(Math.max(
+                0.0,
+                minShooterSpeed * minShooterSpeed * cosPitch * cosPitch
+                        - perpendicularMagnitude * perpendicularMagnitude));
+        double optimalHorizontalSpeed = Math.max(minHorizontalAtLowerBound, -robotParallel * cosPitch * cosPitch);
+        double shooterSpeedAtMinimum = Math.sqrt(
+                optimalHorizontalSpeed * optimalHorizontalSpeed
+                        + perpendicularMagnitude * perpendicularMagnitude) / cosPitch;
+        double resultantForward = robotParallel + optimalHorizontalSpeed;
+        double resultantVertical = shooterSpeedAtMinimum * sinPitch;
+        return Math.hypot(resultantForward, resultantVertical);
+    }
+
     private static Eval evaluate(
             double shooterSpeedMps,
             double robotVx,
@@ -396,12 +500,12 @@ public class VectorAdditionShootOnTheFly {
                 yawClamped);
     }
 
-    private static Solution toSolution(SolveStatus status, Eval eval, double targetAngleRad) {
+    private Solution toSolution(SolveStatus status, Eval eval, double targetAngleRad) {
         double yawCompensation = MathUtil.angleModulus(eval.shooterYawRad() - targetAngleRad);
         return new Solution(
                 status,
                 Rotation2d.fromRadians(eval.shooterYawRad()),
-                eval.shooterSpeedMps(),
+                ballSpeedToRpm(eval.shooterSpeedMps()),
                 eval.resultantSpeedMps(),
                 eval.resultantForwardSpeedMps(),
                 eval.resultantVerticalSpeedMps(),
@@ -412,6 +516,18 @@ public class VectorAdditionShootOnTheFly {
     private static Solution invalidSolution(double targetAngleRad) {
         return new Solution(
                 SolveStatus.INVALID_INPUT,
+                Rotation2d.fromRadians(MathUtil.angleModulus(targetAngleRad)),
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0);
+    }
+
+    private static Solution infeasibleSolution(double targetAngleRad) {
+        return new Solution(
+                SolveStatus.INFEASIBLE,
                 Rotation2d.fromRadians(MathUtil.angleModulus(targetAngleRad)),
                 0.0,
                 0.0,
