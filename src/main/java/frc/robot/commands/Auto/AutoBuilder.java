@@ -5,16 +5,16 @@ import choreo.trajectory.Trajectory;
 import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.FunctionalCommand;
-import edu.wpi.first.wpilibj2.command.InstantCommand;
 import frc.robot.Supervisor;
 import frc.robot.Swerve.Swerve;
+import frc.robot.subsystems.Intake.Intake;
 import frc.robot.subsystems.Shooter.Flywheel.Flywheel;
 
 public class AutoBuilder {
 
     public static final double DEFAULT_SHOOT_TIME = 2.5;
 
-    //Blue alliance
+    // Blue alliance follow
     public static Command follow(Trajectory<SwerveSample> traj, Swerve drive) {
         Timer timer = new Timer();
         return new FunctionalCommand(
@@ -27,8 +27,7 @@ public class AutoBuilder {
         );
     }
 
-
-    //Red alliance
+    // Red alliance follow
     public static Command followRed(Trajectory<SwerveSample> traj, Swerve drive) {
         Timer timer = new Timer();
         return new FunctionalCommand(
@@ -40,20 +39,21 @@ public class AutoBuilder {
             drive
         );
     }
-    
-    public static Command shoot(Supervisor supervisor, Flywheel flywheel) {
-        return new AutoShootSequence(supervisor, flywheel, DEFAULT_SHOOT_TIME);
+
+    public static Command shoot(Supervisor supervisor, Flywheel flywheel, Swerve drive) {
+        return new AutoShootSequence(supervisor, flywheel, drive, DEFAULT_SHOOT_TIME);
     }
 
-    public static Command shoot(Supervisor supervisor, Flywheel flywheel, double seconds) {
-        return new AutoShootSequence(supervisor, flywheel, seconds);
+    public static Command shoot(Supervisor supervisor, Flywheel flywheel,
+                                Swerve drive, double seconds) {
+        return new AutoShootSequence(supervisor, flywheel, drive, seconds);
     }
 
-    public static Command intake(Supervisor supervisor) {
-        return new AutoIntakeSequence(supervisor);
+    public static Command intake(Supervisor supervisor, Intake intake) {
+        return new AutoIntakeSequence(supervisor, intake);
     }
 
-    public static Command stopIntake(Supervisor supervisor) {
-        return new AutoStopIntake(supervisor);
+    public static Command stopIntake(Supervisor supervisor, Intake intake) {
+        return new AutoStopIntake(supervisor, intake);
     }
 }
