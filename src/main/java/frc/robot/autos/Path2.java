@@ -6,11 +6,12 @@ import edu.wpi.first.wpilibj2.command.*;
 import frc.robot.Swerve.Swerve;
 import frc.robot.commands.Auto.*;
 import frc.robot.subsystems.Shooter.Flywheel.Flywheel;
+import frc.robot.subsystems.Intake.*;
 import frc.robot.Supervisor;
 
 public class Path2 extends SequentialCommandGroup {
 
-    public Path2(Swerve drive, Supervisor supervisor, Flywheel flywheel) {
+    public Path2(Swerve drive, Supervisor supervisor, Flywheel flywheel, Intake intake) {
 
         var p2  = Choreo.<SwerveSample>loadTrajectory("P2").get();
         var p2b = Choreo.<SwerveSample>loadTrajectory("P2b").get();
@@ -27,16 +28,16 @@ public class Path2 extends SequentialCommandGroup {
 
             new ParallelDeadlineGroup(
                 AutoBuilder.follow(p2b, drive),
-                AutoBuilder.intake(supervisor)
+                AutoBuilder.intake(supervisor, intake)
             ),
-            AutoBuilder.stopIntake(supervisor),
+            AutoBuilder.stopIntake(supervisor, intake),
 
             AutoBuilder.follow(p2c, drive),
 
-            new ParallelRaceGroup(
-                AutoBuilder.follow(p2d, drive),
-                AutoBuilder.shoot(supervisor, flywheel)
-            ),
+            
+            AutoBuilder.follow(p2d, drive),
+            AutoBuilder.shoot(supervisor, flywheel, drive),
+            
 
             // Cycle 2
             new InstantCommand(() -> p2.getInitialPose(false).ifPresent(drive::setPose)),
@@ -46,16 +47,16 @@ public class Path2 extends SequentialCommandGroup {
 
             new ParallelDeadlineGroup(
                 AutoBuilder.follow(p2b, drive),
-                AutoBuilder.intake(supervisor)
+                AutoBuilder.intake(supervisor, intake)
             ),
-            AutoBuilder.stopIntake(supervisor),
+            AutoBuilder.stopIntake(supervisor, intake),
 
             AutoBuilder.follow(p2c, drive),
 
-            new ParallelRaceGroup(
-                AutoBuilder.follow(p2d, drive),
-                AutoBuilder.shoot(supervisor, flywheel)
-            )
+           
+            AutoBuilder.follow(p2d, drive),
+            AutoBuilder.shoot(supervisor, flywheel, drive)
+            
         );
     }
 }
