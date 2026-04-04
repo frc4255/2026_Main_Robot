@@ -41,8 +41,9 @@ public class Path2 extends SequentialCommandGroup {
             
 
             // Cycle 2
+            new InstantCommand(() -> drive.resetAutoControllers()),
             new InstantCommand(() -> p2.getInitialPose(false).ifPresent(drive::setPose)),
-            new WaitCommand(0.5),
+            new WaitCommand(0.1),
 
             AutoBuilder.follow(p2, drive),
 

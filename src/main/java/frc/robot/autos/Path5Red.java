@@ -34,8 +34,9 @@ public class Path5Red extends SequentialCommandGroup {
             AutoBuilder.followRed(p5c, drive),
             AutoBuilder.shoot(supervisor, flywheel, drive),
 
-            new InstantCommand(() -> p5.getInitialPose(true).ifPresent(drive::setPose)),
-            new WaitCommand(0.5),
+            new InstantCommand(() -> drive.resetAutoControllers()),
+            new InstantCommand(() -> p5.getInitialPose(false).ifPresent(drive::setPose)),
+            new WaitCommand(0.1),
 
             AutoBuilder.followRed(p5, drive),
 
