@@ -38,9 +38,10 @@ public class Path7 extends SequentialCommandGroup {
             
 
             // Cycle 2
+            new InstantCommand(() -> drive.resetAutoControllers()),
             new InstantCommand(() -> p7.getInitialPose(false).ifPresent(drive::setPose)),
-            new WaitCommand(0.5),
-
+            new WaitCommand(0.1),
+            
             AutoBuilder.follow(p7, drive),
 
             new ParallelDeadlineGroup(

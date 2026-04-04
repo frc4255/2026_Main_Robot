@@ -136,7 +136,13 @@ public class Swerve extends SubsystemBase {
     io.setModuleStates(swerveModuleStates, false);
 
     Logger.recordOutput("Swerve/FollowSpeeds", speeds);
-}
+    }
+
+    public void resetAutoControllers() {
+        xController.reset();
+        yController.reset();
+        headingController.reset();
+    }
 
     public void setModuleStates(SwerveModuleState[] desiredStates) {
         SwerveDriveKinematics.desaturateWheelSpeeds(desiredStates, Constants.Swerve.maxSpeed);
