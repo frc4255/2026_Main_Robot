@@ -140,7 +140,8 @@ public class RobotContainer {
             )
         );
         s_Swerve.bindRobotState(robotState);
-        s_Turret.setDefaultCommand(new AutoAimTurret(s_Turret, robotState, s_Swerve::getHeading));
+        s_Turret.setDefaultCommand(new AutoAimTurret(s_Turret, robotState, s_Swerve::getHeading,
+                rightBumper::getAsBoolean));
         s_LEDs.setDefaultCommand(new UpdateLEDState(s_LEDs, robotState));
 
         // Safety monitors — run continuously alongside the LED default command via RobotState flags.

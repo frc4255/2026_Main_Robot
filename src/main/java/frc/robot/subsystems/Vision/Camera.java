@@ -152,14 +152,11 @@ public class Camera {
         List<PhotonTrackedTarget> targetsForFiltering =
                 result.targetsUsed.isEmpty() ? latestResult.getTargets() : result.targetsUsed;
 
-        // Filtering intentionally disabled for now; keeping the logic here for quick re-enable.
-        /*
         if (isPoseOutOfBounds(pose)) {
             estimationStatus = "REJECTED_OUT_OF_BOUNDS";
             shouldRejectPose = true;
             rejectionReason = "OUT_OF_BOUNDS";
         }
-        */
         
         /*if (robotPoseSupplier != null) {
             if (!isPosePhysicallyPossible(robotPoseSupplier.get(), pose.toPose2d()) && !isPoseOutOfBounds(robotPoseSupplier.get())) {
@@ -168,14 +165,14 @@ public class Camera {
         }*/
 
         for (PhotonTrackedTarget target : targetsForFiltering) {
-            /*
-            double ambiguity = target.getPoseAmbiguity();
-            if (ambiguity >= 0.0 && ambiguity > 0.2) {
-                shouldRejectPose = true;
-                estimationStatus = "REJECTED_AMBIGUITY";
-                rejectionReason = "AMBIGUITY";
+            if (!usedMultiTag) {
+                double ambiguity = target.getPoseAmbiguity();
+                if (ambiguity >= 0.0 && ambiguity > 0.2) {
+                    shouldRejectPose = true;
+                    estimationStatus = "REJECTED_AMBIGUITY";
+                    rejectionReason = "AMBIGUITY";
+                }
             }
-            */
 
             Translation3d translation = target.getBestCameraToTarget().getTranslation();
             tagDistances.add(Math.hypot(translation.getX(), translation.getY()));
@@ -187,21 +184,18 @@ public class Camera {
             return;
         }
 
-        // if (shouldRejectPose) { return; } // Disabled with rejection filtering
+        if (shouldRejectPose) { return; }
 
         double sum = 0.0;
         for (double distance : tagDistances) {
             sum += distance;
         }
 
-        double meanDist = sum / tagDistances.size();
-
-        double sumOfSquares = 0.0;
-        for (double dist : tagDistances) {
-            sumOfSquares += Math.pow(dist - meanDist, 2);
-        }
-
-        double xyStdDev = Math.max(0.05, Math.sqrt(sumOfSquares / tagDistances.size()));
+        double avgDist = sum / tagDistances.size();
+        int numTags = tagDistances.size();
+        double xyStdDev = (0.3 * avgDist * avgDist) / numTags;
+        if (usedMultiTag) xyStdDev *= 0.5;
+        xyStdDev = Math.max(0.05, xyStdDev);
         poseStdDevs = Optional.of(xyStdDev);
         estimate = Optional.of(new PoseAndTimestampAndDev(
                 result.estimatedPose.toPose2d(),
