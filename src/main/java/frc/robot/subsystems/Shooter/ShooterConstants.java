@@ -78,6 +78,12 @@ public class ShooterConstants {
         public static final double TURRET_OPEN_LOOP_RAMP_SECONDS = 0.55; //TODO tune
         public static final double TURRET_CLOSED_LOOP_RAMP_SECONDS = 0.1;
 
+        /**
+         * Neutral/stow position when not shooting (radians, robot-relative).
+         * Software 0 = forward; -180° = turret encoder zero = robot-relative backward.
+         */
+        public static final double TURRET_NEUTRAL_POSITION_RAD = Math.toRadians(-180.0);
+
 
     }
 
