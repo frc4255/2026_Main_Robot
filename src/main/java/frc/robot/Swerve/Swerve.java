@@ -35,9 +35,15 @@ public class Swerve extends SubsystemBase {
     private final SwerveDrivePoseEstimator poseEstimator;
     private RobotState robotState;
 
+    private boolean visionEnabled = true;
+
     public Swerve(VisionSubsystem vision) {
         this(RobotBase.isReal() ? new SwerveIOReal() : new SwerveIOSim(), vision);
     }
+
+    public void setVisionEnabled(boolean enabled) {
+    visionEnabled = enabled;
+}
 
     public Swerve(SwerveIO io, VisionSubsystem vision) {
         this.io = io;
@@ -223,68 +229,71 @@ public class Swerve extends SubsystemBase {
         poseEstimator.update(getGyroYaw(), getModulePositions());
         Pose2d odometryOnlyPose = poseEstimator.getEstimatedPosition();
         SmartDashboard.putNumberArray(
-                "Swerve Pose (Odometry Only)",
-                new double[] {
-                    odometryOnlyPose.getX(),
-                    odometryOnlyPose.getY(),
-                    odometryOnlyPose.getRotation().getDegrees()
-                });
+            "Swerve Pose (Odometry Only)",
+            new double[] {
+                odometryOnlyPose.getX(),
+                odometryOnlyPose.getY(),
+                odometryOnlyPose.getRotation().getDegrees()
+            });
         Logger.recordOutput("Swerve/OdometryOnlyPose", odometryOnlyPose);
 
         int appliedVisionMeasurements = 0;
-        for (PoseAndTimestampAndDev poseAndTimestamp : vision.getResults()) {
-            double stdDev = poseAndTimestamp.getStdDev();
-            poseEstimator.addVisionMeasurement(
+        if (visionEnabled) {
+            for (PoseAndTimestampAndDev poseAndTimestamp : vision.getResults()) {
+                double stdDev = poseAndTimestamp.getStdDev();
+                poseEstimator.addVisionMeasurement(
                 poseAndTimestamp.getPose(),
                 poseAndTimestamp.getTimestamp(),
                 VecBuilder.fill(stdDev, stdDev, 5.0));
             appliedVisionMeasurements++;
         }
+    }
 
-        Pose2d fusedPose = poseEstimator.getEstimatedPosition();
+    Pose2d fusedPose = poseEstimator.getEstimatedPosition();
+    SmartDashboard.putNumberArray(
+            "Swerve Pose (Fused)",
+            new double[] {
+                fusedPose.getX(),
+                fusedPose.getY(),
+                fusedPose.getRotation().getDegrees()
+            });
+    SmartDashboard.putNumberArray(
+            "Swerve Pose Estimation",
+            new double[] {fusedPose.getX(), fusedPose.getY()});
+    SmartDashboard.putNumber("Vision Applied Measurements", appliedVisionMeasurements);
+
+    Logger.recordOutput("Swerve/FusedPose", fusedPose);
+    Logger.recordOutput("Swerve/VisionEnabled", visionEnabled);
+    Logger.recordOutput("Vision/AppliedMeasurementCount", appliedVisionMeasurements);
+
+    if (robotState != null) {
+        robotState.updateFromDrive(getPose(), getFieldRelativeChassisSpeeds());
+    }
+
+    Logger.recordOutput("Robot Pose2d", getPose());
+    Logger.recordOutput("Gyro angle", getGyroYaw().getDegrees());
+    Logger.recordOutput("Swerve/PoseHeadingDeg", getHeading().getDegrees());
+    Logger.recordOutput("Swerve/GyroHeadingDeg", getGyroYaw().getDegrees());
+
+    int count = Math.min(4, inputs.steerPositionRad.length);
+    for (int i = 0; i < count; i++) {
+        Logger.recordOutput("Mod " + i + " CANcoder", inputs.cancoderDegrees[i]);
+        Logger.recordOutput("Mod " + i + " Angle", Math.toDegrees(inputs.steerPositionRad[i]));
+        Logger.recordOutput("Mod " + i + " Velocity", inputs.driveVelocityMetersPerSec[i]);
+
+        SmartDashboard.putNumber("Mod " + i + " CANcoder", inputs.cancoderDegrees[i]);
+        SmartDashboard.putNumber("Mod " + i + " Angle", Math.toDegrees(inputs.steerPositionRad[i]));
+        SmartDashboard.putNumber("Mod " + i + " Velocity", inputs.driveVelocityMetersPerSec[i]);
+
         SmartDashboard.putNumberArray(
-                "Swerve Pose (Fused)",
-                new double[] {
-                    fusedPose.getX(),
-                    fusedPose.getY(),
-                    fusedPose.getRotation().getDegrees()
-                });
-        SmartDashboard.putNumberArray(
-                "Swerve Pose Estimation",
-                new double[] {fusedPose.getX(), fusedPose.getY()});
-        SmartDashboard.putNumber("Vision Applied Measurements", appliedVisionMeasurements);
+            "Module " + i,
+            new double[] {
+                inputs.cancoderDegrees[i],
+                Math.toDegrees(inputs.steerPositionRad[i]),
+                inputs.driveVelocityMetersPerSec[i]
+            });
+    }
 
-        Logger.recordOutput("Swerve/FusedPose", fusedPose);
-        Logger.recordOutput("Vision/AppliedMeasurementCount", appliedVisionMeasurements);
-
-        if (robotState != null) {
-            robotState.updateFromDrive(getPose(), getFieldRelativeChassisSpeeds());
-        }
-
-        Logger.recordOutput("Robot Pose2d", getPose());
-        Logger.recordOutput("Gyro angle", getGyroYaw().getDegrees());
-        Logger.recordOutput("Swerve/PoseHeadingDeg", getHeading().getDegrees());
-        Logger.recordOutput("Swerve/GyroHeadingDeg", getGyroYaw().getDegrees());
-
-        int count = Math.min(4, inputs.steerPositionRad.length);
-        for (int i = 0; i < count; i++) {
-            Logger.recordOutput("Mod " + i + " CANcoder", inputs.cancoderDegrees[i]);
-            Logger.recordOutput("Mod " + i + " Angle", Math.toDegrees(inputs.steerPositionRad[i]));
-            Logger.recordOutput("Mod " + i + " Velocity", inputs.driveVelocityMetersPerSec[i]);
-
-            SmartDashboard.putNumber("Mod " + i + " CANcoder", inputs.cancoderDegrees[i]);
-            SmartDashboard.putNumber("Mod " + i + " Angle", Math.toDegrees(inputs.steerPositionRad[i]));
-            SmartDashboard.putNumber("Mod " + i + " Velocity", inputs.driveVelocityMetersPerSec[i]);
-
-            SmartDashboard.putNumberArray(
-                "Module " + i,
-                new double[] {
-                    inputs.cancoderDegrees[i],
-                    Math.toDegrees(inputs.steerPositionRad[i]),
-                    inputs.driveVelocityMetersPerSec[i]
-                });
-        }
-
-        SmartDashboard.putNumber("Gyro angle", getGyroYaw().getDegrees());
+    SmartDashboard.putNumber("Gyro angle", getGyroYaw().getDegrees());
     }
 }
