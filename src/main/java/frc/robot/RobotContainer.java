@@ -169,6 +169,7 @@ public class RobotContainer {
         autoChooser.addOption("Path5 Red", new Path5Red(s_Swerve, s_Flywheel, s_VariableHood, s_Spindexer, s_Intake, robotState));
         autoChooser.addOption("Path6 Red", new Path6Red(s_Swerve, s_Flywheel, s_VariableHood, s_Spindexer, s_Intake, robotState));
         autoChooser.addOption("Path7 Red", new Path7Red(s_Swerve, s_Flywheel, s_VariableHood, s_Spindexer, s_Intake, robotState));
+        autoChooser.addOption("Path8", new Path8(s_Swerve));
 
         SmartDashboard.putData("Auto Chooser", autoChooser);
     }
