@@ -248,7 +248,7 @@ public final class Constants {
         public static final double EXTENSION_MAX_VELOCITY_METERS_PER_SEC = 2; //TODO TUNE
         public static final double EXTENSION_MAX_ACCELERATION_METERS_PER_SEC_SQ = 0.8; //TODO TUNE
         public static final double POSITION_TOLERANCE_METERS = .01 * RACK_METERS_PER_PINION_ROTATION; //TODO TUNE
-        public static final double AGITATE_AMPLITUDE_METERS = 0.15;
+        public static final double AGITATE_AMPLITUDE_METERS = 0.2;
         public static final double AGITATE_PERIOD_SEC = 0.75;
         /** Oscillation amplitude used while stow-agitating. */
         public static final double STOW_AGITATE_AMPLITUDE_METERS = 0.125;
@@ -311,8 +311,8 @@ public final class Constants {
 
         /** Shuttle landing spots on the blue alliance wall (x=0).
          *  SHUTTLE_DEFAULT is tried first; if the hub blocks it, SHUTTLE_ALT is used. */
-        public static final Translation2d SHUTTLE_DEFAULT = new Translation2d(0.0, 0.0);
-        public static final Translation2d SHUTTLE_ALT = new Translation2d(0.0, FieldLayout.FIELD_WIDTH);
+        public static final Translation2d SHUTTLE_DEFAULT = new Translation2d(0.0, 1.0);
+        public static final Translation2d SHUTTLE_ALT = new Translation2d(0.0, FieldLayout.FIELD_WIDTH-1);
 
         /** Radius around hub center used for line-of-sight occlusion checks (meters).
          *  Slightly larger than half the hub diagonal to account for ball size. */
