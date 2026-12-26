@@ -3,19 +3,15 @@ package frc.robot.subsystems.Vision;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 import org.littletonrobotics.junction.Logger;
 import org.photonvision.EstimatedRobotPose;
 import org.photonvision.PhotonCamera;
 import org.photonvision.PhotonPoseEstimator;
-import org.photonvision.PhotonUtils;
-import org.photonvision.PhotonPoseEstimator.PoseStrategy;
 import org.photonvision.targeting.PhotonPipelineResult;
 import org.photonvision.targeting.PhotonTrackedTarget;
 
 import edu.wpi.first.apriltag.AprilTagFieldLayout;
-
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Pose3d;
 import edu.wpi.first.math.geometry.Transform3d;
@@ -31,28 +27,35 @@ import frc.robot.Constants;
 import frc.robot.FieldLayout;
 import frc.robot.subsystems.Vision.VisionSubsystem.PoseAndTimestampAndDev;
 
+import edu.wpi.first.apriltag.AprilTagFields;
+
 public class Camera {
-    private PhotonCamera cam;
-    private PhotonPoseEstimator poseEstimator;
+    private final PhotonCamera cam;
+    private final PhotonPoseEstimator poseEstimator;
     public List<PhotonTrackedTarget> targets = new ArrayList<>();
-    private Optional<PoseAndTimestampAndDev> estimate = null;
+    private Optional<PoseAndTimestampAndDev> estimate = Optional.empty();
     private Optional<Double> poseStdDevs;
-    private Supplier<Pose2d> robotPoseSupplier;
+    private final Transform3d robotToCam;
+
+    private String estimationStatus = "NO_DATA";
+    private String rejectionReason = "NONE";
+    private boolean usedMultiTag = false;
+    private int targetsSeen = 0;
+    private double resultTimestampSeconds = -1.0;
 
     public DoubleArrayLogEntry cameraPoseEntry;
 
+
+    public static Boolean isWeldedField = true;
+
+
     public Camera(PhotonCamera cam, Transform3d robotToCam) {
         this.cam = cam;
+        this.robotToCam = robotToCam;
 
-        poseEstimator = new PhotonPoseEstimator(
-            new AprilTagFieldLayout(
-                FieldLayout.AprilTags.APRIL_TAG_POSE,
-                FieldLayout.FIELD_LENGTH,
-                FieldLayout.FIELD_WIDTH
-            ),
-            PoseStrategy.MULTI_TAG_PNP_ON_COPROCESSOR,
-            robotToCam
-        );
+        AprilTagFieldLayout fieldLayout = AprilTagFieldLayout.loadField(
+                isWeldedField ? AprilTagFields.k2026RebuiltWelded : AprilTagFields.k2026RebuiltAndymark);
+        poseEstimator = new PhotonPoseEstimator(fieldLayout, robotToCam);
 
 
         DataLog log = DataLogManager.getLog();
@@ -62,8 +65,22 @@ public class Camera {
     }
   
     public void updateCameraPoseEntry() {
+        SmartDashboard.putBoolean(cam.getName() + " Vision Has Estimate", estimate.isPresent());
+        SmartDashboard.putString(cam.getName() + " Vision Status", estimationStatus);
+        SmartDashboard.putString(cam.getName() + " Vision Rejection Reason", rejectionReason);
+        SmartDashboard.putBoolean(cam.getName() + " Vision Used MultiTag", usedMultiTag);
+        SmartDashboard.putNumber(cam.getName() + " Vision Targets", targetsSeen);
+        SmartDashboard.putNumber(cam.getName() + " Vision Timestamp", resultTimestampSeconds);
+
+        Logger.recordOutput("Vision/" + cam.getName() + "/HasEstimate", estimate.isPresent());
+        Logger.recordOutput("Vision/" + cam.getName() + "/Status", estimationStatus);
+        Logger.recordOutput("Vision/" + cam.getName() + "/RejectionReason", rejectionReason);
+        Logger.recordOutput("Vision/" + cam.getName() + "/UsedMultiTag", usedMultiTag);
+        Logger.recordOutput("Vision/" + cam.getName() + "/TargetsSeen", targetsSeen);
+        Logger.recordOutput("Vision/" + cam.getName() + "/Timestamp", resultTimestampSeconds);
+
         // Check if there is an estimate available
-        if (estimate != null) {
+        if (estimate.isPresent()) {
             Pose2d pose = estimate.get().getPose();
             
             // Flatten the Pose2d data into individual components
@@ -74,73 +91,127 @@ public class Camera {
             // Append the pose data to the DoubleArrayLogEntry
             SmartDashboard.putNumberArray(cam.getName() + "Pose Estimate", poseData);
             cameraPoseEntry.append(poseData);
+            Logger.recordOutput("Vision/" + cam.getName() + "/PreFusionPose", pose);
         } else {
+            SmartDashboard.putNumberArray(
+                    cam.getName() + "Pose Estimate",
+                    new double[] {Double.NaN, Double.NaN, Double.NaN});
         }
     }
-    
-    
-      
+     
+    public void setFieldAsAndymark() {
+        isWeldedField = false;
+    }
+    public void setFieldAsWelded() {
+        isWeldedField = true;
+    }
+
 
     public void updateEstimate() {
         /* Clear last estimate */
-        estimate = null;
+        estimate = Optional.empty();
+        poseStdDevs = Optional.empty();
+        usedMultiTag = false;
+        targetsSeen = 0;
+        resultTimestampSeconds = -1.0;
+        estimationStatus = "NO_UNREAD_RESULTS";
+        rejectionReason = "NO_UNREAD_RESULTS";
 
-        //TODO: Fix use of deprecated function
-        var opt = poseEstimator.update(cam.getLatestResult());
-        EstimatedRobotPose result = opt.isPresent() ? opt.get() : null;
+        List<PhotonPipelineResult> results = cam.getAllUnreadResults();
+        if (results.isEmpty()) {
+            return;
+        }
 
-        if (result != null) {
-            Pose3d pose = result.estimatedPose;
-            boolean shouldRejectPose = false;
+        PhotonPipelineResult latestResult = results.get(results.size() - 1);
+        targetsSeen = latestResult.getTargets().size();
+        resultTimestampSeconds = latestResult.getTimestampSeconds();
 
-            List<Double> tagDistances = new ArrayList<>();
-            
-            /* Filtering; Reject unlikely*/
-            if (isPoseOutOfBounds(pose)) {
-                shouldRejectPose = true;
-            }
-            
-            /*if (robotPoseSupplier != null) {
-                if (!isPosePhysicallyPossible(robotPoseSupplier.get(), pose.toPose2d()) && !isPoseOutOfBounds(robotPoseSupplier.get())) {
-                    shouldRejectPose = true;
-                }
-            }*/
+        if (!latestResult.hasTargets()) {
+            estimationStatus = "NO_TARGETS";
+            rejectionReason = "NO_TARGETS";
+            return;
+        }
 
-            for (PhotonTrackedTarget target : result.targetsUsed) {
-                if (target.getPoseAmbiguity() > 0.2) {
-                    shouldRejectPose = true;
-                }
-
-                if (robotPoseSupplier != null) {
-                    Translation3d translation = target.getBestCameraToTarget().getTranslation();
-                    tagDistances.add(Math.hypot(translation.getX(), translation.getY()));
-                }
-            }
-
-            double sum = 0.0;
-
-            for (double distance : tagDistances) {
-                sum += distance;
-            }
-
-            double meanDist = sum/tagDistances.size();
-
-            double sumOfSquares = 0.0;
-            
-            for (double dist : tagDistances) {
-                sumOfSquares+= Math.pow(dist - meanDist, 2);
-            }
-            
-            if (!shouldRejectPose) {
-                poseStdDevs = Optional.ofNullable(Math.sqrt(sumOfSquares/tagDistances.size()));
-                estimate = Optional.ofNullable(new PoseAndTimestampAndDev(result.estimatedPose.toPose2d(), result.timestampSeconds, poseStdDevs.get()));
+        Optional<EstimatedRobotPose> opt = poseEstimator.estimateCoprocMultiTagPose(latestResult);
+        if (opt.isPresent()) {
+            usedMultiTag = true;
+        } else {
+            opt = poseEstimator.estimateLowestAmbiguityPose(latestResult);
+            if (opt.isEmpty()) {
+                estimationStatus = "NO_MULTITAG_OR_SINGLETAG_POSE";
+                rejectionReason = "NO_MULTITAG_OR_SINGLETAG_POSE";
+                return;
             }
         }
+
+        EstimatedRobotPose result = opt.get();
+        Pose3d pose = result.estimatedPose;
+        boolean shouldRejectPose = false;
+
+        List<Double> tagDistances = new ArrayList<>();
+        List<PhotonTrackedTarget> targetsForFiltering =
+                result.targetsUsed.isEmpty() ? latestResult.getTargets() : result.targetsUsed;
+
+        if (isPoseOutOfBounds(pose)) {
+            estimationStatus = "REJECTED_OUT_OF_BOUNDS";
+            shouldRejectPose = true;
+            rejectionReason = "OUT_OF_BOUNDS";
+        }
+        
+        /*if (robotPoseSupplier != null) {
+            if (!isPosePhysicallyPossible(robotPoseSupplier.get(), pose.toPose2d()) && !isPoseOutOfBounds(robotPoseSupplier.get())) {
+                shouldRejectPose = true;
+            }
+        }*/
+
+        for (PhotonTrackedTarget target : targetsForFiltering) {
+            if (!usedMultiTag) {
+                double ambiguity = target.getPoseAmbiguity();
+                if (ambiguity >= 0.0 && ambiguity > 0.2) {
+                    shouldRejectPose = true;
+                    estimationStatus = "REJECTED_AMBIGUITY";
+                    rejectionReason = "AMBIGUITY";
+                }
+            }
+
+            Translation3d translation = target.getBestCameraToTarget().getTranslation();
+            tagDistances.add(Math.hypot(translation.getX(), translation.getY()));
+        }
+
+        if (tagDistances.isEmpty()) {
+            estimationStatus = "NO_TAG_DISTANCE_DATA";
+            rejectionReason = "NO_TAG_DISTANCE_DATA";
+            return;
+        }
+
+        if (shouldRejectPose) { return; }
+
+        double sum = 0.0;
+        for (double distance : tagDistances) {
+            sum += distance;
+        }
+
+        double avgDist = sum / tagDistances.size();
+        int numTags = tagDistances.size();
+        double xyStdDev = (0.3 * avgDist * avgDist) / numTags;
+        if (usedMultiTag) xyStdDev *= 0.5;
+        xyStdDev = Math.max(0.05, xyStdDev);
+        poseStdDevs = Optional.of(xyStdDev);
+        estimate = Optional.of(new PoseAndTimestampAndDev(
+                result.estimatedPose.toPose2d(),
+                result.timestampSeconds,
+                xyStdDev));
+        estimationStatus = usedMultiTag ? "ACCEPTED_MULTITAG" : "ACCEPTED_SINGLETAG";
+        rejectionReason = "NONE";
     }
 
     public void updateTargets() {
         targets.clear();
-        PhotonPipelineResult result = cam.getLatestResult();
+        List<PhotonPipelineResult> results = cam.getAllUnreadResults();
+        if (results.isEmpty()) {
+            return;
+        }
+        PhotonPipelineResult result = results.get(results.size() - 1);
         
         if (result.hasTargets()) {
             List<PhotonTrackedTarget> trgts = result.getTargets();
@@ -154,6 +225,18 @@ public class Camera {
 
     public Optional<PoseAndTimestampAndDev> getEstimate() {
         return estimate;
+    }
+
+    public PhotonCamera getPhotonCamera() {
+        return cam;
+    }
+
+    public String getName() {
+        return cam.getName();
+    }
+
+    public Transform3d getRobotToCamera() {
+        return robotToCam;
     }
 
     /*
@@ -172,9 +255,6 @@ public class Camera {
         return Math.abs(prevPoseTranslation.getDistance(newPoseTranslation)) < maxDist;
     }
 
-    public void calculateStandardDeviation() {
-
-    }
     /*
      * Checks if a given pose is outside of the field.
      * Also checks for robot height off ground within a tolerance.

@@ -50,6 +50,43 @@ wpi.java.debugJni = false
 // Set this to true to enable desktop support.
 def includeDesktopSupport = true
 
+def isWindows = System.getProperty("os.name").toLowerCase().contains("windows")
+def robotJarName = "${rootProject.name}.jar"
+def robotJarAbsolutePath = file("$buildDir/libs/$robotJarName").absolutePath
+
+// On Windows, external sim/debug runs can hold an open handle on the robot jar, causing `:jar` to fail
+// with "Unable to delete file ...build\\libs\\<name>.jar". Kill any java/javaw process launched from
+// this project's jar before rebuilding.
+tasks.register("killRobotSimJarUsers") {
+    onlyIf { isWindows }
+    doLast {
+        def projectPath = projectDir.absolutePath
+        def jarPath = robotJarAbsolutePath
+        def jarName = robotJarName
+        def ps = '''
+            $ErrorActionPreference = 'SilentlyContinue'
+            $projectPath = '__PROJECT_PATH__'
+            $jarPath = '__JAR_PATH__'
+            $jarName = '__JAR_NAME__'
+            Get-CimInstance Win32_Process |
+              Where-Object {
+                ($_.Name -eq 'java.exe' -or $_.Name -eq 'javaw.exe') -and
+                $_.CommandLine -and
+                ($_.CommandLine -like ('*' + $jarPath + '*') -or $_.CommandLine -like ('*' + $projectPath + '\\build\\libs\\' + $jarName + '*'))
+              } |
+              ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+        '''.stripIndent().trim()
+
+        ps = ps.replace('__PROJECT_PATH__', projectPath)
+               .replace('__JAR_PATH__', jarPath)
+               .replace('__JAR_NAME__', jarName)
+        providers.exec {
+            commandLine "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps
+            ignoreExitValue = true
+        }.result.get()
+    }
+}
+
 // Defining my dependencies. In this case, WPILib (+ friends), and vendor libraries.
 // Also defines JUnit 5.
 dependencies {
@@ -63,8 +100,13 @@ dependencies {
     roborioRelease wpi.java.deps.wpilibJniRelease(wpi.platforms.roborio)
     roborioRelease wpi.java.vendor.jniRelease(wpi.platforms.roborio)
 
-    nativeDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.desktop)
-    nativeDebug wpi.java.vendor.jniDebug(wpi.platforms.desktop)
+    // Use release WPILib desktop JNI even for "Debug" simulation. Some vendor JNI (e.g. PhotonVision)
+    // links against the release OpenCV DLL names and fails to load when debug OpenCV JNI are used.
+    nativeDebug wpi.java.deps.wpilibJniRelease(wpi.platforms.desktop)
+    // Some vendors (e.g. AdvantageKit) may not publish debug JNI zips for all desktop platforms.
+    // Using release vendor JNI for desktop debug avoids dependency resolution failures while still
+    // allowing Java-level debugging in simulation.
+    nativeDebug wpi.java.vendor.jniRelease(wpi.platforms.desktop)
     simulationDebug wpi.sim.enableDebug()
 
     nativeRelease wpi.java.deps.wpilibJniRelease(wpi.platforms.desktop)
@@ -94,6 +136,10 @@ jar {
     from('build.gradle') { into 'backup' }
     manifest edu.wpi.first.gradlerio.GradleRIOPlugin.javaManifest(ROBOT_MAIN_CLASS)
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
+}
+
+tasks.named("jar").configure {
+    dependsOn tasks.named("killRobotSimJarUsers")
 }
 
 // Configure jar and deploy tasks

@@ -1,8 +1,5 @@
 package frc.robot.subsystems.Vision;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.ObjectOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -27,23 +24,6 @@ public class VisionSubsystem extends SubsystemBase {
         this.cameras = cameras;      
     }
 
-    public byte[] convertToByteArray(Optional<VisionSubsystem.PoseAndTimestampAndDev> optionalPose) {
-        if (optionalPose.isPresent()) {
-            VisionSubsystem.PoseAndTimestampAndDev pose = optionalPose.get();
-    
-            try (ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
-                 ObjectOutputStream objectOutputStream = new ObjectOutputStream(byteArrayOutputStream)) {
-    
-                objectOutputStream.writeObject(pose);
-                return byteArrayOutputStream.toByteArray();
-    
-            } catch (IOException e) {
-                e.printStackTrace();
-            }
-        }
-        return new byte[0]; // Return an empty byte array if the Optional is empty
-    }
-    
     @Override
     public void periodic() {
 
@@ -53,11 +33,12 @@ public class VisionSubsystem extends SubsystemBase {
             cam.updateEstimate();
             cam.updateCameraPoseEntry();
             Optional<PoseAndTimestampAndDev> camEst = cam.getEstimate();
-            if (camEst != null) {
+            if (camEst.isPresent()) {
                 results.add(camEst.get());
-                Logger.recordOutput("Camera " + cam + " Pose", camEst.get().getPose());
             }
         }
+
+        Logger.recordOutput("Vision/ValidMeasurementCount", results.size());
     }  
 
     public List<PoseAndTimestampAndDev> getResults() {
