@@ -7,7 +7,7 @@ Java/WPILib code for the Robodores' 2026 robot. The robot tracks its own positio
 - **Position Estimation.** Wheel odometry and gyro data are combined with vision estimation from two cameras mounted on the front swerve modules.
 - **Autonomous target selection.** In its own alliance zone, the robot aims at the hub. Elsewhere, it aims at one of two passing ("shuttle") spots. The robot is aware of obstacles like the hub and will select a new target based on those obstacles.
 - **Autonomous Aiming.** Hood angle and flywheel speed are interpolated from a table of shot data.
-- **Subsystem Coordination: ** Supervisor decides what the intake, spindexer, hood, and flywheel do, ensuring that conflicting commands aren't called at the same time.
+- **Subsystem Coordination:** Supervisor decides what the intake, spindexer, hood, and flywheel do, ensuring that conflicting commands aren't called at the same time.
 - **Autonomous routines.** Choreo trajectories are followed with feedforward plus PID on x, y, and heading. Autos are stitched together from sets of paths (begin, middle, end), enabling the creation of significantly more paths fitting a wide range of plans, while being adaptable to other team's autos. 
 
 ## Code Logic
